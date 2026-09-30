@@ -1,0 +1,26 @@
+archmap: 2
+doc: unit
+id: compositor-config
+verified:
+  revision: "fc1d528"
+  verified_on: "2026-09-30"
+type: subsystem
+paths: ["compositors/"]
+entrypoints: ["compositors/hyprland/hyprland.lua", "compositors/niri/config.kdl", "compositors/sway/config"]
+tech: ["Lua", "KDL", "Sway configuration"]
+status: active
+components:
+  hyprland:
+    summary: "Hyprland integration and configuration fragments."
+    type: adapter
+    paths: ["compositors/hyprland/"]
+  niri:
+    summary: "Niri configuration and fragments."
+    type: adapter
+    paths: ["compositors/niri/"]
+  sway:
+    summary: "Sway configuration and fragments."
+    type: adapter
+    paths: ["compositors/sway/"]
+relations:
+  - {from: compositor-config, to: wayland-compositor, kind: configures, via: "compositor-native configuration", evidence: ["compositors/hyprland/hyprland.lua:1", "compositors/niri/config.kdl:1", "compositors/sway/config:1"], confidence: confirmed}

@@ -1,0 +1,18 @@
+archmap: 2
+doc: view
+id: core-runtime
+verified:
+  revision: "fc1d528"
+  verified_on: "2026-09-30"
+kind: structure
+elements:
+  - desktop-user
+  - desktop-shell
+  - desktop-shell.launcher
+  - desktop-shell.ui
+  - desktop-shell.host-scripts
+  - installer
+  - compositor-config
+  - wayland-compositor
+  - system-services
+relation_kinds: [calls, writes, configures]

@@ -1,0 +1,24 @@
+archmap: 2
+doc: unit
+id: installer
+verified:
+  revision: "fc1d528"
+  verified_on: "2026-09-30"
+type: subsystem
+paths: ["install/"]
+entrypoints: ["install/install.sh"]
+tech: ["Bash"]
+status: active
+components:
+  orchestrator:
+    summary: "Resolves the project source and sequences installer modules."
+    type: controller
+    paths: ["install/install.sh"]
+  modules:
+    summary: "Own dependency, migration, deployment, configuration, service, state, telemetry, UI, and version steps."
+    type: service
+    paths: ["install/modules/"]
+relations:
+  - {from: .orchestrator, to: .modules, kind: calls, via: "sourced shell modules", evidence: ["install/install.sh:21"], confidence: confirmed}
+  - {from: .modules, to: desktop-shell, kind: writes, via: "filesystem deployment and configuration", confidence: inferred}
+  - {from: .modules, to: system-services, kind: calls, via: "package and service commands", confidence: inferred}

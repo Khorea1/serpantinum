@@ -1,0 +1,49 @@
+archmap: 2
+doc: index
+verified:
+  revision: "fc1d528"
+  verified_on: "2026-09-30"
+
+project:
+  id: serpantinum
+  name: "Serpantinum"
+  summary: "A Quickshell-based Wayland desktop shell with installer-managed compositor integration."
+  languages: ["QML", "JavaScript", "Bash", "Python", "Lua"]
+  source:
+    branch: "master"
+
+scope:
+  exhaustive: false
+  fallback: "If no unit or flow matches the task, search the codebase directly before concluding the capability is absent."
+
+externals:
+  desktop-user:
+    type: person
+    summary: "Installs, configures, and interacts with the desktop shell."
+  wayland-compositor:
+    type: system
+    summary: "Hyprland, Niri, or Sway supplies the Wayland session and compositor-specific integration."
+  system-services:
+    type: system
+    summary: "Host tools and services used by runtime scripts and installer modules."
+
+units:
+  desktop-shell:
+    summary: "Quickshell runtime UI, bundled assets, and host-integration scripts."
+  installer:
+    summary: "Interactive installation, migration, deployment, configuration, and service setup."
+  compositor-config:
+    summary: "Configuration fragments and integration code specific to supported compositors."
+
+flows:
+  launch-shell:
+    summary: "Launch the checked-out shell through serpantinumd into Quickshell."
+
+views:
+  core-runtime:
+    summary: "Runtime and installation subsystems with their external dependencies."
+
+relations:
+  - {from: desktop-user, to: installer, kind: calls, via: "interactive shell", evidence: ["README.md:20", "install/install.sh:1"], confidence: confirmed}
+  - {from: desktop-user, to: desktop-shell, kind: calls, via: "desktop interaction", evidence: ["src/quickshell/Shell.qml:4"], confidence: confirmed}
+  - {from: wayland-compositor, to: desktop-shell, kind: calls, via: "Wayland and Quickshell APIs", evidence: ["src/quickshell/Main.qml:6"], confidence: confirmed}

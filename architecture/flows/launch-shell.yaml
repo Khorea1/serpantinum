@@ -1,0 +1,13 @@
+archmap: 2
+doc: flow
+id: launch-shell
+verified:
+  revision: "fc1d528"
+  verified_on: "2026-09-30"
+trigger: "The user invokes bin/serpantinumd with SERPANTINUM_DIR pointing at the checkout."
+steps:
+  - {from: desktop-user, to: desktop-shell.launcher, action: "invokes the runtime manager", evidence: ["bin/serpantinumd:1"], confidence: confirmed}
+  - {from: desktop-shell.launcher, to: desktop-shell.ui, action: "selects the QML entrypoint and launches Quickshell", evidence: ["bin/serpantinumd:14"], confidence: confirmed}
+  - {from: desktop-shell.ui, to: wayland-compositor, action: "creates and manages desktop surfaces through Wayland APIs", evidence: ["src/quickshell/Main.qml:6", "src/quickshell/Shell.qml:4"], confidence: confirmed}
+failure_modes:
+  - "A missing or incorrect SERPANTINUM_DIR makes the launcher source runtime scripts from the wrong layout or fail before Quickshell starts."
