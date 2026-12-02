@@ -1,0 +1,8 @@
+{
+  "name": "GTK 3 / 4",
+  "category": "apps",
+  "binaries": [],
+  "output": "gtk.css",
+  "comment": "/* */",
+  "manual": "@import url(\"{path}\"); (in gtk.css; theme support varies)"
+}

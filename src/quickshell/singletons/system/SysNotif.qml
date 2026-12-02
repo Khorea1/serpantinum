@@ -1,115 +1,101 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.UPower
 import "../../"
+import "BatteryNotificationState.js" as BatteryState
 
 Item {
     id: root
 
-    readonly property bool isDesktop: UPower.displayDevice.ready ? !UPower.displayDevice.isLaptopBattery : (typeof SystemInfo !== "undefined" ? SystemInfo.isDesktop : true)
-    readonly property int batteryPercentage: UPower.displayDevice.ready ? Math.round(UPower.displayDevice.percentage * 100) : 0
-    readonly property bool isCharging: UPower.displayDevice.ready && (UPower.displayDevice.state === UPowerDeviceState.Charging || UPower.displayDevice.state === UPowerDeviceState.FullyCharged)
+    readonly property bool hasBattery: UPower.displayDevice.ready && UPower.displayDevice.isLaptopBattery && UPower.displayDevice.isPresent
+    readonly property bool isDesktop: UPower.displayDevice.ready ? !root.hasBattery : (typeof SystemInfo !== "undefined" ? SystemInfo.isDesktop : true)
+    readonly property int batteryPercentage: root.hasBattery ? Math.round(UPower.displayDevice.percentage * 100) : 0
+    readonly property bool isCharging: root.hasBattery && (UPower.displayDevice.state === UPowerDeviceState.Charging || UPower.displayDevice.state === UPowerDeviceState.FullyCharged)
+    readonly property string stateFilePath: Caching.runDir + "/battery_notif_state.json"
 
-    property bool notifiedFull: false
-    property bool notifiedLow: false
-    property bool notifiedCritical: false
-    property real lastNotifTime: 0
-    property string lastNotifType: ""
+    property bool stateLoaded: false
+    property var notificationState: BatteryState.initialState()
 
-    onIsDesktopChanged: root.checkBattery()
-
-    function sendNotification(type, summary, body, icon, urgency) {
-        let now = Date.now();
-        if (root.lastNotifType === type && (now - root.lastNotifTime < 60000)) {
-            return;
+    FileView {
+        id: stateFile
+        path: root.stateFilePath
+        preload: true
+        atomicWrites: true
+        watchChanges: false
+        printErrors: false
+        onLoaded: root.loadState(text())
+        onLoadFailed: error => {
+            if (error !== FileViewError.FileNotFound)
+                console.warn("SysNotif: could not load battery notification state", error);
+            root.loadState("");
         }
-        if (now - root.lastNotifTime < 3000) {
-            return;
-        }
-        root.lastNotifType = type;
-        root.lastNotifTime = now;
+        onSaveFailed: error => console.warn("SysNotif: could not persist battery notification state", error)
+    }
 
-        let u = urgency ? urgency : "normal";
-        let ic = icon ? icon : "battery";
-        let appName = I18n.t("sysnotif.battery.app_name");
+    Timer {
+        id: retryTimer
+        repeat: false
+        onTriggered: root.checkBattery()
+    }
+
+    function loadState(text) {
+        if (root.stateLoaded) return;
+        root.notificationState = BatteryState.restore(text);
+        root.stateLoaded = true;
+        Qt.callLater(root.checkBattery);
+    }
+
+    function updateState(next) {
+        if (JSON.stringify(next) === JSON.stringify(root.notificationState)) return;
+        root.notificationState = next;
+        stateFile.setText(JSON.stringify(next) + "\n");
+    }
+
+    function sendNotification(type, pct) {
+        let prefix = "sysnotif.battery." + type;
+        let title = I18n.t(prefix + "_title");
+        let body = I18n.t(prefix + "_body", { pct: pct.toString() });
+        if (title === prefix + "_title" || body === prefix + "_body") return false;
+        let icon = type === "full" ? "battery-full-charged" : (type === "critical" ? "battery-level-0-symbolic" : "battery-level-20-symbolic");
         Quickshell.execDetached([
-            "notify-send",
-            "-a", appName,
-            "-u", u,
-            "-i", ic,
-            summary,
-            body
+            "notify-send", "-a", I18n.t("sysnotif.battery.app_name", "System"),
+            "-u", type === "full" ? "normal" : "critical", "-i", icon,
+            title, body
         ]);
+        return true;
     }
 
     function checkBattery() {
-        if (root.isDesktop || !UPower.displayDevice.ready || (typeof I18n !== "undefined" && !I18n.isReady)) return;
+        retryTimer.stop();
+        if (!root.stateLoaded || !root.hasBattery || !I18n.isReady) return;
 
         let pct = root.batteryPercentage;
-        let state = UPower.displayDevice.state;
-        let charging = state === UPowerDeviceState.Charging || state === UPowerDeviceState.FullyCharged;
-
-        if (pct < 95) {
-            root.notifiedFull = false;
+        let now = Date.now();
+        let fullyCharged = UPower.displayDevice.state === UPowerDeviceState.FullyCharged;
+        let result = BatteryState.evaluate(root.notificationState, pct, root.isCharging, fullyCharged, now);
+        if (result.event && result.delay > 0) {
+            retryTimer.interval = result.delay;
+            retryTimer.restart();
+        } else if (result.event && root.sendNotification(result.event, pct)) {
+            result.state = BatteryState.acknowledge(result.state, result.event, now);
         }
-
-        if (charging) {
-            if (pct > 20) {
-                root.notifiedLow = false;
-                root.notifiedCritical = false;
-            }
-
-            if ((pct >= 100 || state === UPowerDeviceState.FullyCharged) && !root.notifiedFull) {
-                root.notifiedFull = true;
-                root.sendNotification(
-                    "full",
-                    I18n.t("sysnotif.battery.full_title"),
-                    I18n.t("sysnotif.battery.full_body"),
-                    "battery-full-charged",
-                    "normal"
-                );
-            }
-        } else {
-            if (pct <= 5) {
-                if (!root.notifiedCritical) {
-                    root.notifiedCritical = true;
-                    root.notifiedLow = true;
-                    root.sendNotification(
-                        "critical",
-                        I18n.t("sysnotif.battery.critical_title"),
-                        I18n.t("sysnotif.battery.critical_body", { "pct": pct.toString() }),
-                        "battery-level-0-symbolic",
-                        "critical"
-                    );
-                }
-            } else if (pct <= 20) {
-                if (!root.notifiedLow) {
-                    root.notifiedLow = true;
-                    root.sendNotification(
-                        "low",
-                        I18n.t("sysnotif.battery.low_title"),
-                        I18n.t("sysnotif.battery.low_body", { "pct": pct.toString() }),
-                        "battery-level-20-symbolic",
-                        "critical"
-                    );
-                }
-            } else if (pct > 25) {
-                root.notifiedLow = false;
-                root.notifiedCritical = false;
-            }
-        }
+        root.updateState(result.state);
     }
 
+    // Coalesce device updates so percentage and charging state are consistent.
+    onHasBatteryChanged: Qt.callLater(root.checkBattery)
+    onBatteryPercentageChanged: Qt.callLater(root.checkBattery)
+    onIsChargingChanged: Qt.callLater(root.checkBattery)
+
     Connections {
-        target: (typeof I18n !== "undefined") ? I18n : null
-        function onLanguageChanged() { root.checkBattery(); }
+        target: I18n
+        function onLanguageChanged() { Qt.callLater(root.checkBattery); }
     }
 
     Connections {
         target: UPower.displayDevice
-        function onPercentageChanged() { root.checkBattery(); }
-        function onStateChanged() { root.checkBattery(); }
-        function onReadyChanged() { root.checkBattery(); }
+        function onStateChanged() { Qt.callLater(root.checkBattery); }
     }
 }

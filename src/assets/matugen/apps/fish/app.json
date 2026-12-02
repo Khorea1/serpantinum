@@ -1,0 +1,10 @@
+{
+  "name": "Fish",
+  "category": "terminals",
+  "binaries": [
+    "fish"
+  ],
+  "output": "fish.fish",
+  "comment": "#",
+  "manual": "source \"{path}\""
+}

@@ -1,0 +1,14 @@
+{
+  "name": "Atuin",
+  "category": "tools",
+  "binaries": [
+    "atuin"
+  ],
+  "output": "atuin.toml",
+  "comment": "#",
+  "manual": "Install the theme file in atuin/themes/serpantinum.toml; set [theme] name = \"serpantinum\".",
+  "install": {
+    "root": "config",
+    "file": "atuin/themes/serpantinum.toml"
+  }
+}

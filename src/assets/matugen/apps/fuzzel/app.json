@@ -1,0 +1,15 @@
+{
+  "name": "Fuzzel",
+  "category": "launchers",
+  "binaries": [
+    "fuzzel"
+  ],
+  "output": "fuzzel.ini",
+  "comment": "#",
+  "manual": "include={path} (before the first section)",
+  "link": {
+    "file": "fuzzel/fuzzel.ini",
+    "line": "include={path}",
+    "position": "start"
+  }
+}

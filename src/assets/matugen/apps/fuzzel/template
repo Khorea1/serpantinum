@@ -1,0 +1,8 @@
+[colors]
+background={{surface0:strip}}ff
+text={{text:strip}}ff
+match={{blue:strip}}ff
+selection={{yellow:strip}}ff
+selection-text={{on_yellow:strip}}ff
+selection-match={{on_yellow:strip}}ff
+border={{blue:strip}}ff

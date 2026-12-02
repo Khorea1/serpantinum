@@ -1,0 +1,13 @@
+* {
+    bg: {{surface0}};
+    fg: {{text}};
+    accent: {{blue}};
+    selected: {{yellow}};
+    on-selected: {{on_yellow}};
+    background-color: transparent;
+    text-color: @fg;
+}
+window { background-color: @bg; border-color: @accent; }
+inputbar { background-color: {{surface1}}; }
+element selected.normal, element selected.active { background-color: @selected; text-color: @on-selected; }
+element-text, element-icon { background-color: inherit; text-color: inherit; }

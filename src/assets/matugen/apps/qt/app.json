@@ -1,0 +1,14 @@
+{
+  "name": "Qt (qt6ct)",
+  "category": "apps",
+  "binaries": [
+    "qt6ct"
+  ],
+  "output": "qt6ct.conf",
+  "comment": "#",
+  "manual": "Install the theme file, then choose it in qt6ct (custom palette).",
+  "install": {
+    "root": "config",
+    "file": "qt6ct/colors/serpantinum.conf"
+  }
+}

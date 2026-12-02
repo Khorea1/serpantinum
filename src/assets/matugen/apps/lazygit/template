@@ -1,0 +1,28 @@
+gui:
+  theme:
+    activeBorderColor:
+      - "{{blue}}"
+      - bold
+    inactiveBorderColor:
+      - "{{subtext1}}"
+    searchingActiveBorderColor:
+      - "{{peach}}"
+      - bold
+    optionsTextColor:
+      - "{{green}}"
+    selectedLineBgColor:
+      - "{{yellow}}"
+    inactiveViewSelectedLineBgColor:
+      - "{{surface1}}"
+    cherryPickedCommitFgColor:
+      - "{{on_peach}}"
+    cherryPickedCommitBgColor:
+      - "{{peach}}"
+    markedBaseCommitFgColor:
+      - "{{on_green}}"
+    markedBaseCommitBgColor:
+      - "{{green}}"
+    unstagedChangesColor:
+      - "{{red}}"
+    defaultFgColor:
+      - "{{text}}"

@@ -1,0 +1,84 @@
+[meta]
+name = "Serpantinum"
+description = "Colors from the Serpantinum shell"
+variant = "{{mode}}"
+
+[colors.core]
+accent = "{{blue}}"
+accent_foreground = "{{on_blue}}"
+background = "{{surface0}}"
+foreground = "{{text}}"
+secondary_background = "{{surface1}}"
+border = "{{subtext1}}"
+
+[colors.main_window]
+border = "{{surface1}}"
+
+[colors.settings_window]
+border = "{{subtext1}}"
+
+[colors.accents]
+blue = "{{blue}}"
+green = "{{green}}"
+magenta = "{{pink}}"
+orange = "{{peach}}"
+red = "{{red}}"
+yellow = "{{yellow}}"
+cyan = "{{sapphire}}"
+purple = "{{mauve}}"
+
+[colors.text]
+default = "{{text}}"
+muted = "{{subtext0}}"
+danger = "{{red}}"
+success = "{{green}}"
+placeholder = "{{subtext1}}"
+
+[colors.text.selection]
+background = "{{yellow}}"
+foreground = "{{on_yellow}}"
+
+[colors.text.links]
+default = "{{blue}}"
+visited = "{{peach}}"
+
+[colors.input]
+border = "{{surface1}}"
+border_focus = "{{blue}}"
+border_error = "{{red}}"
+
+[colors.button.primary]
+background = "{{surface1}}"
+foreground = "{{text}}"
+
+[colors.button.primary.hover]
+background = "{{yellow}}"
+
+[colors.button.primary.focus]
+outline = "{{blue}}"
+
+[colors.list.item.hover]
+background = "{{surface1}}"
+foreground = "{{text}}"
+
+[colors.list.item.selection]
+background = "{{yellow}}"
+foreground = "{{on_yellow}}"
+secondary_background = "{{surface1}}"
+secondary_foreground = "{{subtext0}}"
+
+[colors.grid.item]
+background = "{{surface1}}"
+
+[colors.grid.item.hover]
+outline = "{{subtext1}}"
+
+[colors.grid.item.selection]
+outline = "{{blue}}"
+
+[colors.scrollbars]
+background = "{{surface1}}"
+
+[colors.loading]
+bar = "{{blue}}"
+spinner = "{{blue}}"

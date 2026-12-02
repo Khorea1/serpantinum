@@ -499,6 +499,13 @@ PanelWindow {
     function focusWindow(windowId) {
         if (!windowId) return;
 
+        if (PickWindowController.captureMode) {
+            if (pickWindowRoot.compositor !== "niri") return;
+            closePickWindow();
+            Quickshell.execDetached(["bash", Caching.serpantinumDir + "/scripts/screenshot.sh", "--window-id", String(windowId)]);
+            return;
+        }
+
         if (pickWindowRoot.compositor === "niri") {
             Quickshell.execDetached(["niri", "msg", "action", "focus-window", "--id", String(windowId)]);
         } else {
@@ -911,7 +918,7 @@ PanelWindow {
                     charSpacing: 1
                     leadingIcon: ""
 
-                    placeholderText: "Search open windows..."
+                    placeholderText: PickWindowController.captureMode ? I18n.t("screenshot.pick_window") : "Search open windows..."
                     showClearButton: true
 
                     onTextEdited: function(newText) {

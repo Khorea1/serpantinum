@@ -178,22 +178,15 @@ Item {
             window.isDownloadingWallpaper = false;
             if (exitCode === 0) {
                 window.setWallpaperOnMonitors(targetDestFile, targetTransition);
-                if (typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
-                    Matugen.generate(targetDestFile);
-                }
             }
         }
     }
 
-    Process {
-        id: videoSnapshotProcess
-        running: false
-        property string snapPath: Caching.getCacheDir("wallpaper") + "/current_wallpaper.png"
-
-        onExited: (exitCode) => {
-            if (typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
-                Matugen.generate(snapPath);
-            }
+    Connections {
+        target: Wallpaper
+        function onWallpaperChanged(screenName, path, transition) {
+            wallpaperHistoryReader.running = false;
+            wallpaperHistoryReader.running = true;
         }
     }
 
@@ -434,9 +427,6 @@ Item {
 
             if (alreadyExists) {
                 window.setWallpaperOnMonitors(destFile, randomTransition);
-                if (typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
-                    Matugen.generate(destFile);
-                }
             } else {
                 window.isDownloadingWallpaper = true;
                 window.currentDownloadName = safeFileName;
@@ -468,33 +458,7 @@ Item {
 
         let lookup = window.thumbLookup[safeFileName] || window.thumbLookup[window.getCleanBaseName(safeFileName)] || {};
         let finalPath = lookup.filePath || (window.srcDir + "/" + realFileName);
-        let posterPath = lookup.posterPath || "";
-
         window.setWallpaperOnMonitors(finalPath, randomTransition);
-
-        let isVid = isVideo || window.isVideoTarget(safeFileName) || finalPath.toLowerCase().match(/\.(mp4|mkv|mov|webm)$/) !== null;
-
-        if (isVid) {
-            if (posterPath && posterPath !== "") {
-                if (typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
-                    Matugen.generate(posterPath);
-                }
-            } else {
-                let snap = Caching.getCacheDir("wallpaper") + "/current_wallpaper.png";
-                videoSnapshotProcess.command = [
-                    "bash", "-c",
-                    "ffmpeg -y -hide_banner -loglevel error -ss 0.5 -i \"$1\" -frames:v 1 -q:v 2 \"$2\" 2>/dev/null || ffmpeg -y -hide_banner -loglevel error -i \"$1\" -frames:v 1 -q:v 2 \"$2\" 2>/dev/null",
-                    "_",
-                    finalPath,
-                    snap
-                ];
-                videoSnapshotProcess.running = true;
-            }
-        } else {
-            if (typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
-                Matugen.generate(finalPath);
-            }
-        }
     }
 
     QtObject {

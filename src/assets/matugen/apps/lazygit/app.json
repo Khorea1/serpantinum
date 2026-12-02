@@ -1,0 +1,10 @@
+{
+  "name": "Lazygit",
+  "category": "tools",
+  "binaries": [
+    "lazygit"
+  ],
+  "output": "lazygit.yml",
+  "comment": "#",
+  "manual": "Merge the gui.theme section into your Lazygit config.yml."
+}

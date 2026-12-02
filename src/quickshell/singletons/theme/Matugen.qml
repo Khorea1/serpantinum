@@ -21,17 +21,14 @@ Item {
         return dir;
     }
 
-    // Config do usuário tem prioridade sobre o config "de fábrica" do Serpantinum.
-    // A existência do arquivo só pode ser checada em runtime (shell), não em
-    // binding QML, então a escolha real acontece dentro do script bash gerado
-    // por _startImageGenerate/_startStaticGenerate — estas properties aqui
-    // servem só de referência/exibição.
-    property string userMatugenDir: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/matugen"
-
-    property string configPath: matugenBaseDir + "/config.toml"
-    property string configPathStatic: matugenBaseDir + "/config-static.toml"
-    property string userConfigPath: userMatugenDir + "/config.toml"
-    property string userConfigPathStatic: userMatugenDir + "/config-static.toml"
+    // User templates remain authoritative. The fallback only renders shell colors.
+    readonly property string userMatugenDir: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/matugen"
+    readonly property string userConfigPath: userMatugenDir + "/config.toml"
+    readonly property string userConfigPathStatic: userMatugenDir + "/config-static.toml"
+    readonly property string fallbackTemplate: matugenBaseDir + "/templates/serpantinum_matugen_colors.json.template"
+    readonly property string stateDir: Caching.stateDir
+    readonly property string palettePath: (Quickshell.env("QS_COLORS_JSON") || (stateDir + "/qs_colors.json")).replace(/^~\//, Caching.home + "/")
+    readonly property string generatorPath: Caching.serpantinumDir + "/scripts/wallpaper/matugen_generate.sh"
 
     property var _pendingRequest: null
     property string _currentReqType: ""
@@ -142,7 +139,9 @@ Item {
             primary_fixed:       colorsObj.mauve,
             primary_fixed_dim:    colorsObj.accent,
             secondary_fixed:     colorsObj.yellow,
+            secondary_fixed_dim: colorsObj.green,
             tertiary_fixed:      colorsObj.teal,
+            tertiary_fixed_dim:  colorsObj.peach,
             inverse_primary:     colorsObj.sapphire
         };
 
@@ -151,6 +150,13 @@ Item {
             let role = roles[i];
             md3["on_" + role] = onColorFor(md3[role]);
             md3["on_" + role + "_container"] = onColorFor(md3[role + "_container"]);
+        }
+
+        let fixedRoles = ["primary", "secondary", "tertiary"];
+        for (let i = 0; i < fixedRoles.length; i++) {
+            let role = fixedRoles[i];
+            md3["on_" + role + "_fixed"] = onColorFor(md3[role + "_fixed"]);
+            md3["on_" + role + "_fixed_variant"] = onColorFor(md3[role + "_fixed_dim"]);
         }
 
         let out = { colors: {} };
@@ -162,7 +168,7 @@ Item {
         return out;
     }
 
-    function generate(imagePath, mode, schemeType) {
+    function generate(imagePath, mode, schemeType, force) {
         if (!imagePath || imagePath.trim() === "") {
             return false;
         }
@@ -175,7 +181,7 @@ Item {
         let selectedMode = mode || themeConfig.mode || "dark";
         let selectedType = schemeType || themeConfig.schemeType || "scheme-smart";
 
-        if (root._hasGeneratedSuccessfully
+        if (!force && root._hasGeneratedSuccessfully
             && root._lastGeneratedReqType === "image"
             && root._lastGeneratedImagePath === cleanPath
             && root._lastGeneratedMode === selectedMode
@@ -185,20 +191,21 @@ Item {
         }
 
         if (root.isRunning) {
-            if (root._currentReqType === "image"
+            if (!force && root._currentReqType === "image"
                 && root._currentImagePath === cleanPath
                 && root._currentMode === selectedMode
                 && root._currentSchemeType === selectedType) {
+                root._pendingRequest = null;
                 return true;
             }
-            if (root._pendingRequest
+            if (!force && root._pendingRequest
                 && root._pendingRequest.type === "image"
                 && root._pendingRequest.imagePath === cleanPath
                 && root._pendingRequest.mode === selectedMode
                 && root._pendingRequest.schemeType === selectedType) {
                 return true;
             }
-            root._pendingRequest = { type: "image", imagePath: cleanPath, mode: selectedMode, schemeType: selectedType };
+            root._pendingRequest = { type: "image", imagePath: cleanPath, mode: selectedMode, schemeType: selectedType, force: force === true };
             return false;
         }
 
@@ -214,16 +221,9 @@ Item {
         root._currentSchemeType = selectedType;
         root._currentStaticJson = "";
 
-        let script =
-            "CONFIG='" + root.userConfigPath.replace(/'/g, "'\\''") + "'; " +
-            "[ -f \"$CONFIG\" ] || CONFIG='" + root.configPath.replace(/'/g, "'\\''") + "'; " +
-            "cd \"$(dirname \"$CONFIG\")\" && " +
-            "matugen image '" + cleanPath.replace(/'/g, "'\\''") + "' " +
-            "-c \"$CONFIG\" -m " + selectedMode + " -t " + selectedType + " " +
-            "--source-color-index 0";
-
         matugenProcess.reqType = "image";
-        matugenProcess.command = ["nice", "-n", "15", "bash", "-c", script];
+        matugenProcess.command = ["bash", root.generatorPath, "image", root.stateDir,
+            root.palettePath, root.userConfigPath, root.fallbackTemplate, cleanPath, selectedMode, selectedType];
         root.generationStarted();
         matugenProcess.running = true;
     }
@@ -249,6 +249,7 @@ Item {
             if (root._currentReqType === "static"
                 && root._currentStaticJson === rawJson
                 && root._currentMode === selectedMode) {
+                root._pendingRequest = null;
                 return true;
             }
             if (root._pendingRequest
@@ -273,21 +274,13 @@ Item {
         root._currentStaticJson = rawJson;
 
         let md3Obj = root.toMd3(colorsObj);
+        md3Obj.mode = selectedMode === "light" ? "light" : "dark";
+        md3Obj.is_dark_mode = md3Obj.mode === "dark";
         let md3Json = JSON.stringify(md3Obj);
 
-        let script =
-            "STATE_DIR=\"$HOME/.local/state/serpantinum\"; " +
-            "TMP_MD3=\"/tmp/matugen_synthetic_colors.json\"; " +
-            "CONFIG_STATIC='" + root.userConfigPathStatic.replace(/'/g, "'\\''") + "'; " +
-            "[ -f \"$CONFIG_STATIC\" ] || CONFIG_STATIC='" + root.configPathStatic.replace(/'/g, "'\\''") + "'; " +
-            "mkdir -p \"$STATE_DIR\" && " +
-            "echo '" + rawJson.replace(/'/g, "'\\''") + "' > \"$STATE_DIR/qs_colors.json\" && " +
-            "echo '" + md3Json.replace(/'/g, "'\\''") + "' > \"$TMP_MD3\" && " +
-            "cd \"$(dirname \"$CONFIG_STATIC\")\" && " +
-            "matugen -c \"$CONFIG_STATIC\" json \"$TMP_MD3\"";
-
         matugenProcess.reqType = "static";
-        matugenProcess.command = ["bash", "-c", script];
+        matugenProcess.command = ["bash", root.generatorPath, "static", root.stateDir,
+            root.palettePath, root.userConfigPathStatic, root.fallbackTemplate, rawJson, md3Json];
         root.generationStarted();
         matugenProcess.running = true;
     }
@@ -308,13 +301,11 @@ Item {
                 root._lastGeneratedSchemeType = root._currentSchemeType;
                 root._lastGeneratedStaticJson = root._currentStaticJson;
 
-                if (matugenProcess.reqType === "image") {
-                    let stateDir = (typeof Caching !== "undefined" && Caching.stateDir) ? Caching.stateDir : (Quickshell.env("HOME") + "/.local/state/serpantinum");
-                    Quickshell.execDetached(["bash", "-c", "mkdir -p \"" + stateDir + "\" && cp -f \"" + stateDir + "/qs_colors.json\" \"" + stateDir + "/qs_matugen_colors.json\" 2>/dev/null || true; killall -USR1 .kitty-wrapped 2>/dev/null || pkill -SIGUSR1 kitty 2>/dev/null || true"]);
-                } else {
-                    Quickshell.execDetached(["bash", "-c", "killall -USR1 .kitty-wrapped 2>/dev/null || pkill -SIGUSR1 kitty 2>/dev/null || true"]);
-                }
+                // Preserve Kitty reload behavior without launching duplicate reload processes.
                 Quickshell.execDetached(["bash", "-c", "kitty @ set-colors --configured 2>/dev/null || killall -USR1 .kitty-wrapped 2>/dev/null || pkill -SIGUSR1 kitty 2>/dev/null || true"]);
+            } else {
+                // A failed run may have changed external files. Do not reuse an old success.
+                root._hasGeneratedSuccessfully = false;
             }
 
             root._currentReqType = "";
@@ -332,6 +323,7 @@ Item {
                 let isRedundant = false;
                 if (success) {
                     if (req.type === "image"
+                        && !req.force
                         && root._lastGeneratedReqType === "image"
                         && root._lastGeneratedImagePath === req.imagePath
                         && root._lastGeneratedMode === req.mode

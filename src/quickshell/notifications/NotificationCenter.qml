@@ -984,23 +984,10 @@ Item {
                                         hoverEnabled: true
 
                                         onClicked: {
-                                            // Mark as read
-                                            if (!modelData.read) {
-                                                NotificationManager.markAsRead(modelData.uid);
-                                                // Also update the history entry
-                                                for (var i = 0; i < NotificationManager.historyList.length; i++) {
-                                                    if (NotificationManager.historyList[i].id === modelData.id) {
-                                                        var newList = NotificationManager.historyList.slice();
-                                                        newList[i] = Object.assign({}, newList[i], { read: true });
-                                                        NotificationManager.historyList = newList;
-                                                        NotificationManager.saveHistory();
-                                                        break;
-                                                    }
-                                                }
-                                            }
+                                            if (!modelData.read) NotificationManager.markHistoryAsRead(modelData.id);
 
-                                            // Invoke default action if available
-                                            var n = NotificationManager.liveNotifs ? NotificationManager.liveNotifs[modelData.uid] : null;
+                                            // Persisted UIDs can be reused after a shell reload.
+                                            var n = NotificationManager.liveForHistory(modelData);
                                             if (n && n.actions && n.actions.length > 0) {
                                                 var mainAction = null;
                                                 for (var j = 0; j < n.actions.length; j++) {

@@ -1,0 +1,15 @@
+{
+  "name": "Ghostty",
+  "category": "terminals",
+  "binaries": [
+    "ghostty"
+  ],
+  "output": "ghostty.conf",
+  "comment": "#",
+  "manual": "config-file = {path}",
+  "link": {
+    "file": "ghostty/config",
+    "line": "config-file = {path}",
+    "position": "end"
+  }
+}

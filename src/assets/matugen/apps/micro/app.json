@@ -1,0 +1,14 @@
+{
+  "name": "Micro",
+  "category": "editors",
+  "binaries": [
+    "micro"
+  ],
+  "output": "serpantinum.micro",
+  "comment": "#",
+  "manual": "Install the theme file and run > set colorscheme serpantinum.",
+  "install": {
+    "root": "config",
+    "file": "micro/colorschemes/serpantinum.micro"
+  }
+}

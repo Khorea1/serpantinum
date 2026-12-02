@@ -34,3 +34,5 @@ Toggle 1.0 inputs/Toggle.qml
 
 SettingsRow 1.0 guide/SettingsRow.qml
 SettingsGroup 1.0 guide/SettingsGroup.qml
+
+SurfaceRegistration 1.0 SurfaceRegistration.qml

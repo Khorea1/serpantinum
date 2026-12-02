@@ -1,0 +1,5 @@
+window { background-color: {{surface0}}; border: 2px solid {{blue}}; }
+#input { background-color: {{surface1}}; color: {{text}}; }
+#text { color: {{text}}; }
+#entry:selected { background-color: {{yellow}}; }
+#entry:selected #text { color: {{on_yellow}}; }

@@ -3,11 +3,13 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../../"
+import "WallpaperQueue.js" as Queue
 
 Item {
     id: root
 
-    signal wallpaperChanged(string screenName, string path, string transition)
+    signal wallpaperChanged(string screenName, string path, var transition)
+    signal wallpaperApplied(string screenName, string path, string name, bool external, bool restored, var transition)
     signal playbackChanged(string screenName, string state)
     signal wallpaperCleared(string screenName)
 
@@ -26,12 +28,6 @@ Item {
         return false;
     }
 
-    function _isVideo(p: string): bool {
-        let lp = p.toLowerCase();
-        return lp.endsWith(".mp4") || lp.endsWith(".mkv") ||
-               lp.endsWith(".mov") || lp.endsWith(".webm");
-    }
-
     function _awwwTransition(t: string): string {
         if (!t) return "fade";
         switch (t.toLowerCase()) {
@@ -46,107 +42,145 @@ Item {
         }
     }
 
-    function _awwwOutputFlag(screenName: string): string {
-        if (!screenName || screenName === "all") return "--all";
-        return "--outputs " + screenName;
+    readonly property string stateScript: Caching.serpantinumDir + "/scripts/wallpaper/wallpaper_state.py"
+    property var pending: []
+    property var activeRequest: null
+    property var result: null
+    property var requestRevisions: ({})
+    property bool ready: false
+    Component.onCompleted: ready = true
+
+    function enqueue(request) {
+        let revisions = Object.assign({}, requestRevisions);
+        revisions[request.output] = revisionFor(request.output) + 1;
+        requestRevisions = revisions;
+        pending = Queue.enqueue(pending, request);
+        startNext();
+    }
+
+    function startNext() {
+        if (activeRequest || pending.length === 0) return;
+        let request = pending[0];
+        pending = pending.slice(1);
+        if (Queue.targetNames(Quickshell.screens, request.output).length === 0) {
+            Qt.callLater(startNext);
+            return;
+        }
+        activeRequest = request;
+        result = null;
+        let args = ["python3", stateScript, request.action, Caching.getCacheDir("wallpaper"), request.output];
+        if (request.action !== "clear") {
+            args.push("--path=" + request.path, "--backend=" + (backend === "awww" ? "awww" : "qml"),
+                "--transition=" + _awwwTransition(typeof request.transition === "string" ? request.transition : "fade"));
+        }
+        wallpaperProcess.command = args;
+        wallpaperProcess.running = true;
+    }
+
+    function publish(request, data) {
+        if (Queue.targetNames(Quickshell.screens, request.output).length === 0) return;
+        let wp = Object.assign({}, screenWallpapers);
+        let paths = Object.assign({}, screenWallpaperPaths);
+        let aw = Object.assign({}, screenAwwwActive);
+        if (request.action === "clear") {
+            delete wp[request.output];
+            delete paths[request.output];
+            delete aw[request.output];
+            screenWallpapers = wp;
+            screenWallpaperPaths = paths;
+            screenAwwwActive = aw;
+            wallpaperCleared(request.output);
+            return;
+        }
+        wp[request.output] = data.name;
+        paths[request.output] = data.path;
+        aw[request.output] = data.external === true && backend === "awww";
+        screenWallpapers = wp;
+        screenWallpaperPaths = paths;
+        screenAwwwActive = aw;
+        wallpaperApplied(request.output, data.path, data.name, aw[request.output], request.action === "restore", request.transition);
+        wallpaperChanged(request.output, data.path, request.transition);
+        if (data.video && data.snapshot) Matugen.generate(Caching.getCacheDir("wallpaper") + "/current_wallpaper_" + request.output + ".png", undefined, undefined, true);
+        else if (!data.video && request.action !== "restore") Matugen.generate(data.path);
+    }
+
+    Process {
+        id: wallpaperProcess
+        stdout: StdioCollector {
+            id: wallpaperOut
+            onStreamFinished: {
+                try { root.result = JSON.parse(wallpaperOut.text); }
+                catch (e) { root.result = null; }
+            }
+        }
+        onExited: exitCode => {
+            let request = root.activeRequest;
+            let data = root.result;
+            root.activeRequest = null;
+            if (request && exitCode === 0 && data) root.publish(request, data);
+            else if (request) console.warn("Wallpaper request failed for " + request.output);
+            Qt.callLater(root.startNext);
+        }
+    }
+
+    function requestWallpaper(screenName, path, transition) {
+        if (!path) return;
+        let cleanPath = String(path);
+        for (let output of Queue.targetNames(Quickshell.screens, screenName)) {
+            enqueue({action: "apply", output: output, path: cleanPath, transition: transition || "fade"});
+        }
     }
 
     function setWallpaper(screenName: string, path: string, transition: string): void {
-        let cleanPath = String(path).trim();
-        let isVid = _isVideo(cleanPath);
+        requestWallpaper(screenName, path, transition);
+    }
 
-        // awww backend for images only — videos still go through QML
-        if (backend === "awww" && !isVid) {
-            let outputFlag = _awwwOutputFlag(screenName);
-            let trans = _awwwTransition(transition);
-            let awwwCmd = "awww img " + outputFlag + " --transition-type " + trans + " --transition-duration 1 '" + cleanPath + "'";
-            Quickshell.execDetached(["bash", "-c", awwwCmd]);
+    function revisionFor(screenName) {
+        return requestRevisions[screenName] || 0;
+    }
 
-            // Update in-memory state so picker/UI can read it
-            let slash = cleanPath.lastIndexOf("/");
-            let origName = cleanPath.substring(slash + 1);
-
-            let wp = Object.assign({}, root.screenWallpapers);
-            let wpp = Object.assign({}, root.screenWallpaperPaths);
-
-            if (screenName === "all") {
-                let screens = Quickshell.screens;
-                for (let i = 0; i < screens.length; i++) {
-                    let sn = screens[i].name;
-                    wp[sn] = origName;
-                    wpp[sn] = cleanPath;
-                }
-            } else {
-                wp[screenName] = origName;
-                wpp[screenName] = cleanPath;
-            }
-
-            root.screenWallpapers = wp;
-            root.screenWallpaperPaths = wpp;
-
-            // Mark awww as active per-screen so engine can go transparent
-            let aw = Object.assign({}, root.screenAwwwActive);
-            if (screenName === "all") {
-                let screens = Quickshell.screens;
-                for (let i = 0; i < screens.length; i++) {
-                    aw[screens[i].name] = true;
-                }
-            } else {
-                aw[screenName] = true;
-            }
-            root.screenAwwwActive = aw;
-
-            // Persist state for restore on reload
-            let wpCacheDir = (typeof Caching !== "undefined" && Caching.getCacheDir) ? Caching.getCacheDir("wallpaper") : "";
-            if (wpCacheDir !== "") {
-                let dot = cleanPath.lastIndexOf(".");
-                let ext = (dot !== -1 && dot > slash) ? cleanPath.substring(dot) : "";
-                let targets = [];
-                if (screenName === "all") {
-                    let screens = Quickshell.screens;
-                    for (let i = 0; i < screens.length; i++) {
-                        targets.push(screens[i].name);
-                    }
-                } else {
-                    targets.push(screenName);
-                }
-                let copies = "";
-                let stateWrites = "";
-                let histFile = wpCacheDir + "/history.txt";
-                for (let i = 0; i < targets.length; i++) {
-                    let sn = targets[i];
-                    let wpStatePath = wpCacheDir + "/current_" + sn;
-                    let wpCopyDir = wpCacheDir + "/copy_" + sn;
-                    let dest = wpCopyDir + "/wallpaper" + ext;
-                    stateWrites += "printf '%s' '" + cleanPath + "' > '" + wpStatePath + "' && printf '%s' '" + origName + "' > '" + wpStatePath + "_name' && ";
-                    copies += "mkdir -p '" + wpCopyDir + "' && cp -f '" + cleanPath + "' '" + dest + "' && ";
-                }
-                // Snapshot for lock screen (always generate for images)
-                let snapshotPath = wpCacheDir + "/current_wallpaper.png";
-                copies += "cp -f '" + cleanPath + "' '" + snapshotPath + "' && ";
-                for (let i = 0; i < targets.length; i++) {
-                    copies += "cp -f '" + cleanPath + "' '" + wpCacheDir + "/current_wallpaper_" + targets[i] + ".png' && ";
-                }
-                // History
-                let histCmd = "( HIST='" + histFile + "'; if [ -f \"$HIST\" ]; then grep -v -F -x '" + origName + "' \"$HIST\" > \"$HIST.tmp\" 2>/dev/null || true; printf '%s\\n' '" + origName + "' | cat - \"$HIST.tmp\" > \"$HIST\" 2>/dev/null; rm -f \"$HIST.tmp\"; else printf '%s\\n' '" + origName + "' > \"$HIST\"; fi )";
-                Quickshell.execDetached(["bash", "-c", stateWrites + copies + histCmd]);
-            }
-
+    function restoreWallpaper(screenName, path, revision) {
+        if ((activeRequest && activeRequest.output === screenName) ||
+            pending.some(request => request.output === screenName)) return;
+        if (screenWallpaperPaths[screenName]) {
+            wallpaperApplied(screenName, screenWallpaperPaths[screenName], screenWallpapers[screenName],
+                backend === "awww" && screenAwwwActive[screenName] === true, true, "none");
             return;
         }
+        if (!path || revision !== revisionFor(screenName)) return;
+        enqueue({action: "restore", output: screenName, path: path, transition: "none"});
+    }
 
-        // QML backend (original) or video content — clear awww flag for this screen
-        if (backend === "awww" && isVid) {
-            let aw = Object.assign({}, root.screenAwwwActive);
-            if (screenName === "all") {
-                let screens = Quickshell.screens;
-                for (let i = 0; i < screens.length; i++) delete aw[screens[i].name];
-            } else {
-                delete aw[screenName];
+    onBackendChanged: {
+        if (!ready) return;
+        for (let output of Queue.targetNames(Quickshell.screens, "all")) {
+            // Do not replace a user's queued selection with the previous image.
+            if (pending.some(request => request.output === output)) continue;
+            if (activeRequest && activeRequest.output === output) {
+                if (activeRequest.action !== "clear") enqueue(Object.assign({}, activeRequest));
+            } else if (screenWallpaperPaths[output]) {
+                enqueue({action: "restore", output: output, path: screenWallpaperPaths[output], transition: "none"});
             }
+        }
+    }
+
+    Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            let names = Queue.targetNames(Quickshell.screens, "all");
+            let wp = Object.assign({}, root.screenWallpapers);
+            let paths = Object.assign({}, root.screenWallpaperPaths);
+            let aw = Object.assign({}, root.screenAwwwActive);
+            for (let output of Object.keys(paths)) {
+                if (names.indexOf(output) !== -1) continue;
+                delete wp[output];
+                delete paths[output];
+                delete aw[output];
+            }
+            root.screenWallpapers = wp;
+            root.screenWallpaperPaths = paths;
             root.screenAwwwActive = aw;
         }
-        root.wallpaperChanged(screenName, path, transition ? transition : "fade");
     }
 
     function getWallpaper(screenName: string): string {
@@ -170,7 +204,8 @@ Item {
     }
 
     function clearWallpaper(screenName: string): void {
-        root.wallpaperCleared(screenName);
+        for (let output of Queue.targetNames(Quickshell.screens, screenName))
+            enqueue({action: "clear", output: output});
     }
 
     IpcHandler {

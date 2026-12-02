@@ -1,0 +1,11 @@
+{
+  "name": "Vim / Neovim",
+  "category": "editors",
+  "binaries": [
+    "vim",
+    "nvim"
+  ],
+  "output": "serpantinum.vim",
+  "comment": "\"",
+  "manual": "Copy to your Vim/Neovim colors directory and run :colorscheme serpantinum."
+}

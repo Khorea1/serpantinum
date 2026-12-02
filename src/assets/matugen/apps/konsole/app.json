@@ -1,0 +1,14 @@
+{
+  "name": "Konsole",
+  "category": "terminals",
+  "binaries": [
+    "konsole"
+  ],
+  "output": "Serpantinum.colorscheme",
+  "comment": "#",
+  "manual": "Install the theme file and choose Serpantinum in the Konsole profile.",
+  "install": {
+    "root": "data",
+    "file": "konsole/Serpantinum.colorscheme"
+  }
+}

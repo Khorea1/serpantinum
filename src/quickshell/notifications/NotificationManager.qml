@@ -6,6 +6,7 @@ import Quickshell.Services.Notifications
 import "../"
 import "../reusables"
 import "../reusables/markdown2html.js" as Markdown2Html
+import "NotificationState.js" as State
 
 Item {
     id: root
@@ -57,7 +58,7 @@ Item {
 
     onSysPanelOpenChanged: {
         if (sysPanelOpen) {
-            popupsModel.clear();
+            dismissAllPopups();
             _resolveCache = {};
         }
     }
@@ -106,7 +107,7 @@ Item {
         const body = _normalizeDedupText(source.body);
         const urgency = typeof source.urgency === "number" ? source.urgency : 1;
         if (!app && !summary && !body) return "";
-        return app + summary + body + urgency;
+        return JSON.stringify([app, summary, body, urgency]);
     }
 
     function _pruneRecentDedupKeys() {
@@ -317,9 +318,10 @@ Item {
     function addToHistory(notifData) {
         if (!notifData) return;
         const entry = {
-            id: notifData.id || _makeHistoryEntryId(notifData.uid || "", notifData.timestamp || Date.now()),
+            id: notifData.historyId || _makeHistoryEntryId(notifData.uid || "", notifData.timestamp || Date.now()),
             uid: notifData.uid,
             appName: notifData.appName || "",
+            desktopEntry: notifData.desktopEntry || "",
             displayName: notifData.displayName || "",
             summary: notifData.summary || "",
             body: notifData.body || "",
@@ -364,6 +366,7 @@ Item {
                     id: historyId,
                     uid: item.uid,
                     appName: item.appName || "",
+                    desktopEntry: item.desktopEntry || "",
                     displayName: item.displayName || "",
                     summary: item.summary || "",
                     body: item.body || "",
@@ -422,9 +425,8 @@ Item {
         if (toRemove.length === 0) return;
 
         for (const item of toRemove) {
-            if (item.uid !== undefined && root.liveNotifs[item.uid]) {
-                dismissNotification(item.uid);
-            }
+            const uid = State.matchingLiveUid(item, liveRows());
+            if (uid !== null) dismissNotification(uid);
             _deleteCachedImage(item.image);
         }
 
@@ -435,88 +437,61 @@ Item {
     // Convenience: nuke everything — persisted history AND any currently
     // visible popups/toasts. Used by the Notification Center's "dismiss all".
     function dismissEverything() {
-        dismissAllPopups();
         clearNotifications();
         clearHistory();
     }
 
-    // ─── Batch dismiss ────────────────────────────────────────────────
-    property var _dismissQueue: []
-    property int _dismissBatchSize: 8
-    property int _dismissTickMs: 8
-
-    Timer {
-        id: dismissBatchTimer
-        interval: root._dismissTickMs
-        repeat: true
-        running: root._dismissQueue.length > 0
-        onTriggered: root._processDismissBatch()
+    // ─── Live notification lifecycle ──────────────────────────────────
+    function liveRows() {
+        const rows = [];
+        for (let i = 0; i < historyModel.count; i++) rows.push(historyModel.get(i));
+        return rows;
     }
 
-    function _processDismissBatch() {
-        if (_dismissQueue.length === 0) { dismissBatchTimer.stop(); return; }
-        const batch = _dismissQueue.splice(0, _dismissBatchSize);
-        for (const uid of batch) {
-            let n = liveNotifs[uid];
-            delete liveNotifs[uid];
-            if (n) { try { if (typeof n.dismiss === "function") n.dismiss(); else if (typeof n.close === "function") n.close(); } catch (e) {} }
-            for (let i = historyModel.count - 1; i >= 0; i--) {
-                let nData = historyModel.get(i);
-                if (nData && nData.uid === uid) { historyModel.remove(i, 1); break; }
-            }
-        }
-        if (_dismissQueue.length === 0) {
-            dismissBatchTimer.stop();
-            _isBatchUpdating = false;
-            rebuildGroups();
-        }
-    }
-
-    // ─── Single-popup dismiss (called by auto-dismiss timer in delegate) ──
-    function removePopup(uid) {
-        // Remove from liveNotifs
-        delete liveNotifs[uid];
-        // Remove from active popups model
+    function removePopupRow(uid) {
         for (let i = popupsModel.count - 1; i >= 0; i--) {
-            let m = popupsModel.get(i);
-            if (m && (m.uid === uid || m.latestUid === uid)) {
-                popupsModel.remove(i, 1);
-                break;
-            }
+            const item = popupsModel.get(i);
+            if (item.uid === uid || item.latestUid === uid) popupsModel.remove(i, 1);
         }
-        // Remove from history model
+    }
+
+    function forgetLive(uid) {
+        delete liveNotifs[uid];
+        removePopupRow(uid);
         for (let i = historyModel.count - 1; i >= 0; i--) {
-            let nData = historyModel.get(i);
-            if (nData && nData.uid === uid) {
-                historyModel.remove(i, 1);
-                break;
-            }
+            if (historyModel.get(i).uid === uid) historyModel.remove(i, 1);
         }
         rebuildGroups();
     }
 
+    // A popup timeout is not a dismissal from the notification center.
+    function removePopup(uid) {
+        removePopupRow(uid);
+        if (!liveRows().some(row => row.uid === uid)) dismissNotification(uid);
+    }
+
     function dismissNotification(uid) {
-        // Close the underlying notification object if it exists
-        let n = liveNotifs[uid];
+        const n = liveNotifs[uid];
+        forgetLive(uid);
         if (n) {
             try {
                 if (typeof n.dismiss === "function") n.dismiss();
                 else if (typeof n.close === "function") n.close();
             } catch (e) {}
         }
-        removePopup(uid);
     }
 
     function dismissAllPopups() {
         const uids = [];
-        for (let key in liveNotifs) { uids.push(Number(key)); }
-        if (uids.length === 0) return;
-        _isBatchUpdating = true;
-        _dismissQueue = uids;
-        if (!dismissBatchTimer.running) dismissBatchTimer.start();
+        for (let i = 0; i < popupsModel.count; i++) uids.push(popupsModel.get(i).uid);
+        for (const uid of uids) removePopup(uid);
     }
 
-    // ─── Zombie sweeper ───────────────────────────────────────────────
+    function liveForHistory(entry) {
+        const uid = State.matchingLiveUid(entry, liveRows());
+        return uid === null ? null : (liveNotifs[uid] || null);
+    }
+
     Timer {
         id: sweeperTimer
         interval: 2000
@@ -526,18 +501,10 @@ Item {
     }
 
     function _sweepStaleNotifs() {
-        let changed = false;
-        for (let key in liveNotifs) {
-            let n = liveNotifs[key];
-            if (!n) { delete liveNotifs[key]; changed = true; continue; }
-            if (typeof n.dismissed !== "undefined" && n.dismissed) {
-                delete liveNotifs[key]; changed = true; continue;
-            }
-            if (typeof n.expired !== "undefined" && n.expired) {
-                delete liveNotifs[key]; changed = true; continue;
-            }
+        for (const key of Object.keys(liveNotifs)) {
+            const n = liveNotifs[key];
+            if (!n || n.dismissed === true || n.expired === true) forgetLive(Number(key));
         }
-        if (changed) rebuildGroups();
     }
 
     // ─── Markdown body rendering (from DankMaterialShell) ──────────────
@@ -586,54 +553,85 @@ Item {
 
     function rebuildGroups() {
         if (_isBatchUpdating) return;
-        const groups = [];
-        const seen = {};
-        for (let i = 0; i < historyModel.count; i++) {
-            const n = historyModel.get(i);
-            if (!n) continue;
-            const gk = n.groupKey || n.appName || "System";
-            if (!seen[gk]) {
-                seen[gk] = { groupKey: gk, appName: n.appName, displayName: n.displayName, items: [], unreadCount: 0 };
-                groups.push(seen[gk]);
-            }
-            seen[gk].items.push(n);
-            if (n.read === false) seen[gk].unreadCount++;
-        }
+        const groups = State.groups(liveRows());
         notificationGroups = groups;
+        const keys = new Set(groups.map(group => group.groupKey));
+        for (let i = groupedHistoryModel.count - 1; i >= 0; i--) {
+            if (!keys.has(groupedHistoryModel.get(i).groupKey)) groupedHistoryModel.remove(i, 1);
+        }
+        for (let i = 0; i < groups.length; i++) {
+            const group = groups[i];
+            const entry = Object.assign({}, group, { itemsJson: JSON.stringify(group.items) });
+            delete entry.items;
+            let existing = -1;
+            for (let j = i; j < groupedHistoryModel.count; j++) {
+                if (groupedHistoryModel.get(j).groupKey === group.groupKey) { existing = j; break; }
+            }
+            if (existing < 0) groupedHistoryModel.insert(i, entry);
+            else {
+                if (existing !== i) groupedHistoryModel.move(existing, i, 1);
+                groupedHistoryModel.set(i, entry);
+            }
+        }
     }
 
     function clearNotifications() {
+        _isBatchUpdating = true;
+        for (const key of Object.keys(liveNotifs)) dismissNotification(Number(key));
         historyModel.clear();
-        notificationGroups = [];
+        popupsModel.clear();
+        _isBatchUpdating = false;
+        rebuildGroups();
+    }
+
+    function dismissGroup(groupKey) {
+        const uids = liveRows().filter(row => State.groupKey(row) === groupKey).map(row => row.uid);
+        _isBatchUpdating = true;
+        for (const uid of uids) dismissNotification(uid);
+        _isBatchUpdating = false;
+        rebuildGroups();
+    }
+
+    function markHistoryAsRead(id) {
+        if (!id) return;
+        let changed = false;
+        for (let i = 0; i < historyModel.count; i++) {
+            const row = historyModel.get(i);
+            if (row.historyId === id && !row.read) {
+                historyModel.setProperty(i, "read", true);
+                changed = true;
+            }
+        }
+        const updated = historyList.map(row => row.id === id && !row.read ? Object.assign({}, row, { read: true }) : row);
+        if (updated.some((row, i) => row !== historyList[i])) {
+            historyList = updated;
+            saveHistory();
+        }
+        if (changed) rebuildGroups();
     }
 
     function markAsRead(uid) {
-        for (let i = 0; i < historyModel.count; i++) {
-            const n = historyModel.get(i);
-            if (n && n.uid === uid) {
-                historyModel.setProperty(i, "read", true);
-                break;
-            }
-        }
-        // Also mark in persisted history
-        for (let j = 0; j < historyList.length; j++) {
-            if (historyList[j].uid === uid) {
-                historyList[j].read = true;
-                break;
-            }
-        }
-        saveHistory();
+        const row = liveRows().find(row => row.uid === uid);
+        if (row) markHistoryAsRead(row.historyId);
+    }
+
+    function markGroupRead(groupKey) {
+        const ids = liveRows().filter(row => State.groupKey(row) === groupKey).map(row => row.historyId);
+        _isBatchUpdating = true;
+        for (const id of ids) markHistoryAsRead(id);
+        _isBatchUpdating = false;
         rebuildGroups();
     }
 
     // ─── App resolution ───────────────────────────────────────────────
     function resolveApp(n) {
-        const uid = n._uid || "";
-        if (_resolveCache[uid]) return _resolveCache[uid];
+        if (!n) return { desktopEntry: "", displayName: "System", icon: "", groupKey: "System" };
+        const cacheKey = JSON.stringify([n.desktopEntry || "", n.appName || "", n.appIcon || n.iconPath || ""]);
+        if (_resolveCache[cacheKey]) return _resolveCache[cacheKey];
 
         let desktopEntry = "";
         let displayName = n.appName || "System";
-        let icon = n.appIcon || "";
+        let icon = n.appIcon || n.iconPath || "";
 
         // Try DesktopEntries heuristic
         if (typeof DesktopEntries !== "undefined" && n.desktopEntry) {
@@ -646,7 +644,8 @@ Item {
         }
 
         const result = { desktopEntry: desktopEntry, displayName: displayName, icon: icon, groupKey: desktopEntry || displayName || "System" };
-        _resolveCache[uid] = result;
+        if (Object.keys(_resolveCache).length >= 256) _resolveCache = {};
+        _resolveCache[cacheKey] = result;
         return result;
     }
 
@@ -808,17 +807,7 @@ Item {
             let currentUid = root.popupCounter;
             root.liveNotifs[currentUid] = n;
 
-            if (n.closed) {
-                n.closed.connect(() => {
-                    if (root.liveNotifs[currentUid]) {
-                        delete root.liveNotifs[currentUid];
-                        for (let i = 0; i < historyModel.count; i++) {
-                            let item = historyModel.get(i);
-                            if (item && item.uid === currentUid) { historyModel.remove(i, 1); break; }
-                        }
-                    }
-                });
-            }
+            if (n.closed) n.closed.connect(() => root.forgetLive(currentUid));
 
             let hasAct = extractedActions.length > 0;
             let resolved = root.resolveApp(n);
@@ -829,6 +818,9 @@ Item {
 
             let notifData = {
                 appName: n.appName !== "" ? n.appName : "System",
+                desktopEntry: n.desktopEntry || "",
+                groupKey: resolved.groupKey,
+                historyId: root._makeHistoryEntryId(currentUid, Date.now()),
                 displayName: resolved.displayName,
                 summary: summaryText, body: bodyText, htmlBody: htmlBodyText,
                 iconPath: n.appIcon !== "" ? n.appIcon : "",
@@ -867,9 +859,11 @@ Item {
                     messagesJson: JSON.stringify(bodyText !== "" ? [bodyText] : []),
                     messagesCount: 1, iconPath: notifData.iconPath,
                     actionsJson: JSON.stringify(extractedActions), hasActions: hasAct,
-                    notif: n, urgency: policy.urgency, timestamp: Date.now()
+                    notif: n, urgency: policy.urgency, bypassDnd: policy.bypassDnd, timestamp: Date.now()
                 });
                 root.popupAdded(currentUid, n);
+            } else if (!shouldKeepInCenter) {
+                root.dismissNotification(currentUid);
             }
 
             root.rebuildGroups();

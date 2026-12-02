@@ -1,0 +1,10 @@
+{
+  "name": "Obsidian",
+  "category": "apps",
+  "binaries": [
+    "obsidian"
+  ],
+  "output": "obsidian.css",
+  "comment": "/* */",
+  "manual": "Link {path} into your vault .obsidian/snippets/serpantinum.css and enable the snippet."
+}

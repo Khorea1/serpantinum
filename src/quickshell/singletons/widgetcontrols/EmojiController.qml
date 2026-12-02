@@ -1,8 +1,6 @@
 pragma Singleton
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
-import Quickshell.Wayland
 import "../../"
 
 Item {
@@ -18,77 +16,17 @@ Item {
     property int requestNonce: 0
 
     function getFocusedScreen() {
-        try {
-            if (typeof Hyprland !== "undefined") {
-                let monName = "";
-                if (Hyprland.focusedMonitor && Hyprland.focusedMonitor.name) {
-                    monName = Hyprland.focusedMonitor.name;
-                } else if (Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.monitor && Hyprland.focusedWorkspace.monitor.name) {
-                    monName = Hyprland.focusedWorkspace.monitor.name;
-                }
-
-                if (monName && typeof Quickshell !== "undefined" && Quickshell.screens) {
-                    for (let i = 0; i < Quickshell.screens.length; i++) {
-                        if (Quickshell.screens[i].name === monName) {
-                            return Quickshell.screens[i];
-                        }
-                    }
-                }
-            }
-        } catch (e) {}
-        // Other Wayland compositors do not expose Hyprland's focused monitor.
-        try {
-            const toplevel = ToplevelManager.activeToplevel;
-            if (toplevel && toplevel.screens && toplevel.screens.length > 0) {
-                return toplevel.screens[0];
-            }
-        } catch (e) {}
-
-        const screens = Quickshell.screens;
-        if (screens && screens.length > 0) return screens[0];
-        if (screens && screens.count > 0) return screens.get(0);
-        return null;
+        return ScreenResolver.resolve(null);
     }
 
     function getScreen(scr) {
-        if (scr === undefined || scr === null) return getFocusedScreen();
-        if (typeof scr === "object") {
-            if (typeof Quickshell !== "undefined" && Quickshell.screens) {
-                for (let i = 0; i < Quickshell.screens.length; i++) {
-                    if (Quickshell.screens[i] === scr || Quickshell.screens[i].name === scr.name) {
-                        return Quickshell.screens[i];
-                    }
-                }
-            }
-            return scr;
-        }
-        if (typeof Quickshell !== "undefined" && Quickshell.screens) {
-            if (typeof scr === "number") {
-                if (scr >= 0 && scr < Quickshell.screens.length) {
-                    return Quickshell.screens[scr];
-                }
-            }
-            if (typeof scr === "string") {
-                for (let i = 0; i < Quickshell.screens.length; i++) {
-                    if (Quickshell.screens[i].name === scr) {
-                        return Quickshell.screens[i];
-                    }
-                }
-            }
-        }
-        return getFocusedScreen() || scr;
+        return ScreenResolver.resolve(scr);
     }
 
     function show(scr, mode) {
         let target = getScreen(scr);
-        if (target !== null && target !== undefined) {
-            controller.screen = target;
-        } else {
-            let focused = getFocusedScreen();
-            if (focused !== null && focused !== undefined) {
-                controller.screen = focused;
-            }
-        }
+        if (!target) return;
+        controller.screen = target;
         if (mode !== undefined && mode !== null && mode !== "") {
             controller.requestedMode = mode;
             controller.requestNonce++;

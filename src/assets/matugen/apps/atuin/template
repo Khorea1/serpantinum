@@ -1,0 +1,13 @@
+[theme]
+name = "serpantinum"
+
+[colors]
+AlertInfo = "{{green}}"
+AlertWarn = "{{peach}}"
+AlertError = "{{red}}"
+Annotation = "{{subtext0}}"
+Base = "{{text}}"
+Guidance = "{{subtext1}}"
+Important = "{{blue}}"
+Title = "{{blue}}"
+Muted = "{{subtext1}}"

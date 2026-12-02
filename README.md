@@ -35,7 +35,8 @@ This fork builds on the original [Serpantinum](https://github.com/ilyamiro/serpa
 | Quickactions: IPC | No monitor-targeted Quickactions IPC commands. | Adds explicit monitor or `cursor` selection for panel visibility, tabs, expansion and movement, with user-configured shortcuts. [Setup](#optional-quickactions-ipc-shortcuts). |
 | Notifications | Already includes notifications and a Notification Center. | Extends the existing center with text, app, and date filters; grouped history; unread tracking; bulk, per-item, and group dismissal; and timed Do Not Disturb snoozes. See [NotificationCenter.qml](src/quickshell/notifications/NotificationCenter.qml). |
 | Fonts | Discovers bundled fonts and files in Serpantinum's user-state directory. | Adds system fonts through Fontconfig alongside fonts in the user-state directory; selected font files are still loaded by the shell. See [ThemeBackend.qml](src/quickshell/singletons/theme/ThemeBackend.qml). |
-| Wallpapers | Uses the QML wallpaper surface. | Adds optional `wallpaperBackend = "awww"` for static images. QML remains the default backend and continues to handle video wallpapers. See [Wallpaper.qml](src/quickshell/singletons/theme/Wallpaper.qml). |
+| Matugen | Bundled templates manage several application configs. | Uses `$XDG_CONFIG_HOME/matugen` (default `~/.config/matugen`) when present. Without an external config, only the shell palette is generated; no application config is installed or overwritten by the fallback. |
+| Wallpapers | Uses the QML wallpaper surface. | Adds optional `wallpaperBackend = "awww"` for static images. QML remains the default backend, handles videos, and serves as the fallback when the external command fails. Wallpaper requests and cache updates are serialized; the shell does not start or stop the external daemon. See [Wallpaper.qml](src/quickshell/singletons/theme/Wallpaper.qml). |
 | Bar and widgets | Includes workspace indicators and a media widget. | Refines workspace and widget transitions, uses square workspace indicators, and collapses the media widget when there is no active media. The focused-window widget displays the current window title only, hides when the desktop is focused or the title is empty, and updates on Hyprland window-title changes. See [CurrentFocus.qml](src/quickshell/singletons/system/CurrentFocus.qml) and [current_focus.sh](src/scripts/current_focus.sh). |
 | Multi-monitor behavior | Popup screen selection uses the compositor-specific path. | Adds a Wayland active-toplevel screen fallback for launcher, symbols, clipboard, and window picker, with the first available screen as a final fallback. |
 
@@ -51,6 +52,116 @@ On Hyprland or Niri, open **Guide → Bar → Modules** and drag **Window overvi
 The `sysinfo` module, adapted from serpantinum-plus, adds a compact CPU/RAM/temperature readout to a horizontal bar and a system-monitor button to a vertical bar. Add **System info** in the bar's module layout editor. Existing `sysmon` layouts are unchanged. The readout uses the shared `SysData` sampler and does not start a separate polling script.
 
 Clicking the module can launch a terminal system monitor. Set `bar.sysinfoCommand` in the existing settings JSON to an **array of executable arguments**, for example `["foot", "-e", "btop"]`, `["alacritty", "-e", "btop"]`, or `["kitty", "-e", "btop"]`. The command is optional: without it, the module displays statistics but clicking does nothing. The configured terminal and `btop` must be installed. Strings or shell command lines are not accepted.
+
+### Experimental Rust system sampler
+
+The local SysData collector remains the default. If you already have
+[`serpantinum-core` v0.8.1](https://github.com/ilyamiro/serpantinum-core/tree/v0.8.1)
+installed, you can opt into its system-usage feed for a checkout session:
+
+```sh
+SERPANTINUM_SYSINFO_BACKEND=core SERPANTINUM_DIR="$PWD/src" bin/serpantinumd
+```
+
+This uses `serpantinum-core watch sysinfo` with the same sampling interval as the
+local collector. Python 3 bridges its JSON stream to the existing nine-field
+SysData contract. Missing executables, closed streams, malformed or stalled
+feeds trigger the local fallback. The bridge terminates its watcher but does not
+stop the shared Rust daemon. Unset the environment variable and restart the
+shell to return to the default. No Rust service is installed automatically.
+
+The Rust sampler aggregates network counters, unlike the fork's per-interface
+collector; hotplug can therefore produce a different traffic reading. This
+backend is experimental until tested on the target Wayland session. Audio,
+gamma, clipboard, compositor state and brightness keep their existing backends.
+
+### App theming
+
+Open **Settings → Theme → App theming**. The page lists installed applications,
+lets you browse/search the complete catalog, enable individual themes, regenerate
+from the current palette, open generated files, and customize or reset templates.
+All apps are disabled by default. The selection persists across shell restarts.
+
+The catalog includes 29 entries: Kitty, Foot, Ghostty, Alacritty, WezTerm, Fish,
+Fuzzel, Rofi, Wofi, Vicinae, Vim/Neovim, Helix, Btop, fzf, tmux, Starship, Zathura,
+GTK, Atuin, Cava, Lazygit, lsd, Zellij, Qt (qt6ct), KDE, Konsole, native Neovim,
+Obsidian and Micro. It is a fork-specific adaptation of
+[upstream AppTheming](https://github.com/ilyamiro/serpantinum/blob/82c9fbd387a91226deba00c726ccd7e8b125f0a6/docs/configure/AppTheming.md),
+not the complete upstream catalog.
+
+Generated snippets live under `$QS_STATE_DIR/app-themes/` (default:
+`~/.local/state/serpantinum/app-themes/`). Each app's Details panel shows its path
+and manual integration instructions. Where an app expects its theme in its own
+configuration directory, the **Install theme link** action is available for Helix,
+WezTerm, Btop, Zellij, Atuin, Cava, Vicinae, Qt (qt6ct), KDE, Konsole, Neovim
+and Micro. It creates a symbolic link to the generated file only after
+confirmation; select the theme in the application. An existing file, link or
+symlinked parent directory is never replaced. A recorded, unchanged link can
+be removed explicitly or by disabling the app. For other apps, link the file
+manually (or copy it if you only want a static snapshot). Some apps need a
+restart or explicit theme reload, and KDE may copy the selected palette rather
+than rereading the source on each update. Foot templates target 1.23+ and use the same
+current palette for both modes. Some GTK themes may not honor all color roles.
+
+For Kitty, Foot, Fuzzel, Ghostty, tmux and Zathura, an optional **Add include**
+action inserts a marked block in an existing regular config file, only after
+explicit confirmation. It never disables competing directives, creates an app's
+main config, follows symlinked configs, or restarts applications. If the config
+is managed externally, use manual integration instead. **Remove include** or
+**Disable** removes an unchanged owned block; an edited block is refused.
+Generated snippets remain after disabling so manual includes do not break.
+
+**Customize template** copies the built-in template to
+`$QS_STATE_DIR/app-theme-templates/<app>.template` and opens the template folder.
+Edit the file in your editor and click **Regenerate**. Template tokens support
+flat palette roles (`{{blue}}`, `{{on_blue}}`, `{{text:strip}}`), `{{mode}}`,
+and common Matugen color-role references (`{{colors.primary.default.hex}}`,
+`hex_stripped`, `red`, `green`, `blue`). This is a restricted substitution
+renderer, not the full Matugen template language. Reset backs up the custom
+file before restoring the default. External Matugen configs remain authoritative.
+
+The CLI still supports one-shot generation, e.g.:
+
+```sh
+state="${QS_STATE_DIR:-$HOME/.local/state/serpantinum}"
+python3 src/scripts/theming/app_themes.py --state-dir "$state" \
+  --palette "${QS_COLORS_JSON:-$state/qs_colors.json}" --apps kitty,foot,fuzzel
+```
+
+Use `--action list --json` to inspect the catalog, or `--action enable --app kitty`
+to persist a selection. The legacy `SERPANTINUM_APP_THEMES` variable seeds the
+selection only until the first persistent enable/disable operation. All later
+successful Matugen generations update the persisted selection. App reloads and
+manual configuration changes remain under your control.
+
+### Integration regression checks
+
+From the checkout root, run `bash tests/run-integration.sh --offline` for the
+JavaScript and script-level regression tests. Use `--runtime` to also run the
+isolated offscreen Quickshell suites (requires `qs` and its Qt plugins). These
+commands do not launch the live desktop shell or run the installer. Full
+Wayland acceptance, including Niri multi-monitor behavior and real optional
+backends, must be tested separately before merging the integration.
+
+### Unified screenshots on Niri
+
+Use `serpantinum screenshot` as the entry point. The shipped Niri bindings use
+`--region` for manual confirmation, `--quick` for capture on mouse release,
+`--full` for the focused output, `--all` for all outputs, `--window` for the
+focused window, and `--pick-window` for the searchable window picker. Window
+capture requires Niri's `ScreenshotWindow` action (including `id` and `path`)
+and `ScreenshotCaptured` event. The shell waits for the matching completion
+before publishing the image. Niri may also update the clipboard itself.
+
+The region selector works on the focused output. Drag inside the selection to
+move it, or drag an edge/corner handle to resize. Enter confirms; Ctrl+C copies
+only; Ctrl+S saves only; E opens Satty; Escape cancels. The image is cropped from
+the frozen frame using its actual pixel dimensions, not captured a second time.
+By default, confirmed images are saved under `Pictures/Screenshots` (or
+`$XDG_PICTURES_DIR/Screenshots`) and copied to the clipboard. Use `--edit` to
+open Satty, and `--video` to open the recording selector or stop a recording.
+Grim, ImageMagick, Python, wl-clipboard and libnotify support the photo pipeline;
+Satty and recording dependencies are needed only for their respective modes.
 
 ## Installation
 

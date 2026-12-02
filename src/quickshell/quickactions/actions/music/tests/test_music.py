@@ -105,10 +105,6 @@ class MusicTests(unittest.TestCase):
                         child.stdout.close()
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class MusicQmlTests(unittest.TestCase):
     def test_offscreen_music_component_and_bridge(self):
         import shutil
@@ -197,3 +193,7 @@ ShellRoot {
             for pid_file in state.iterdir():
                 with self.assertRaises(ProcessLookupError):
                     os.kill(int(pid_file.name), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

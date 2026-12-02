@@ -1,0 +1,14 @@
+{
+  "name": "Btop",
+  "category": "tools",
+  "binaries": [
+    "btop"
+  ],
+  "output": "btop.theme",
+  "comment": "#",
+  "manual": "Install the theme file in btop/themes/serpantinum.theme and choose it in Btop.",
+  "install": {
+    "root": "config",
+    "file": "btop/themes/serpantinum.theme"
+  }
+}

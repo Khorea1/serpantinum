@@ -36,6 +36,7 @@ singleton Sounds 1.0 singletons/audio/Sounds.qml
 singleton Lyrics 1.0 singletons/audio/Lyrics.qml
 
 singleton Matugen 1.0 singletons/theme/Matugen.qml
+singleton AppTheming 1.0 singletons/theme/AppTheming.qml
 singleton Scaler 1.0 singletons/theme/Scaler.qml
 singleton ThemeBackend 1.0 singletons/theme/ThemeBackend.qml
 singleton Wallpaper 1.0 singletons/theme/Wallpaper.qml
@@ -50,6 +51,8 @@ singleton CurrentFocus 1.0 singletons/system/CurrentFocus.qml
 singleton DateTime 1.0 singletons/system/DateTime.qml
 singleton FirstLaunch 1.0 singletons/system/FirstLaunch.qml
 singleton I18n 1.0 singletons/system/I18n.qml
+singleton NiriState 1.0 singletons/system/NiriState.qml
+singleton SurfaceRegistry 1.0 singletons/system/SurfaceRegistry.qml
 singleton SysNotif 1.0 singletons/system/SysNotif.qml
 singleton TimerState 1.0 singletons/system/TimerState.qml
 singleton Updater 1.0 singletons/system/Updater.qml
@@ -68,3 +71,6 @@ singleton SideMusicController 1.0 singletons/widgetcontrols/SideMusicController.
 singleton TrayMenuController 1.0 singletons/widgetcontrols/TrayMenuController.qml
 singleton WidgetSync 1.0 singletons/widgetcontrols/WidgetSync.qml
 singleton DesktopMenuController singletons/widgetcontrols/DesktopMenuController.qml
+
+singleton ScreenResolver 1.0 singletons/widgetcontrols/ScreenResolver.qml
+singleton ShellRouter 1.0 singletons/widgetcontrols/ShellRouter.qml

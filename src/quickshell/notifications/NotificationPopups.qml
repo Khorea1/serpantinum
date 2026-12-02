@@ -17,26 +17,15 @@ PanelWindow {
         return Math.round(val * popupWindow.sf);
     }
 
-    property bool hasCriticalPopup: {
-        for (let i = 0; i < NotificationManager.activePopupsModel.count; i++) {
-            let p = NotificationManager.activePopupsModel.get(i);
-            if (p && p.urgency === 2) return true;
-        }
-        return false;
-    }
-
-    visible: (!popupWindow.dndEnabled || popupWindow.hasCriticalPopup) && !NotificationManager.sysPanelOpen && NotificationManager.activePopupsModel.count > 0
-
-    function storeNotif(uid, notif) {
-        NotificationManager.liveNotifs[uid] = notif;
-    }
+    // The manager applies DND rules on ingress. Re-evaluate on DND changes,
+    // including per-app bypass and the user's critical-notification preference.
+    visible: !NotificationManager.sysPanelOpen && NotificationManager.activePopupsModel.count > 0
 
     function getNotif(uid) {
         return NotificationManager.liveNotifs[uid] || null;
     }
 
     function removeNotif(uid) {
-        delete NotificationManager.liveNotifs[uid];
         NotificationManager.removePopup(uid);
     }
 
@@ -53,18 +42,9 @@ PanelWindow {
         return false;
     }
 
-    readonly property bool isBarEffectivelyHidden: barAutohide || isFullscreenActive
+    readonly property bool isBarEffectivelyHidden: SurfaceRegistry.barHidden(popupWindow.screen, barAutohide || isFullscreenActive)
 
-    property string barStyle: {
-        if (!rawBarSettings || rawBarSettings.style === undefined) return "modular";
-        let st = rawBarSettings.style;
-        if (typeof st === "string") return st;
-        if (typeof st === "object") {
-            if (st.fill || st.mode === "fill") return "fill";
-            if (st.solid || st.mode === "solid") return "solid";
-        }
-        return "modular";
-    }
+    property string barStyle: SurfaceRegistry.barStyle(rawBarSettings)
     property bool isBarFill: barStyle === "fill"
     property int barThickness: s(40) + (isBarFill || isBarEffectivelyHidden ? 0 : s(4))
 
@@ -205,7 +185,7 @@ PanelWindow {
                     id: delegateWrapper
                     width: ListView.view.width
 
-                    property bool isSuppressedByDnd: popupWindow.dndEnabled && model.urgency !== 2
+                    property bool isSuppressedByDnd: popupWindow.dndEnabled && !NotificationManager._allowedInDnd(model.urgency, model.bypassDnd)
 
                     implicitHeight: isSuppressedByDnd ? 0 : (typeLoader.item ? typeLoader.item.implicitHeight : popupWindow.s(70))
                     height: implicitHeight
@@ -237,13 +217,6 @@ PanelWindow {
                         return 5000;
                     }
 
-                    Connections {
-                        target: delegateWrapper.realNotif || null
-                        function onClosed() {
-                            popupWindow.removeNotif(delegateWrapper.popupUid);
-                        }
-                    }
-
                     Timer {
                         id: dismissTimer
                         interval: delegateWrapper.effectiveTimeout > 0 ? delegateWrapper.effectiveTimeout : 5000
@@ -253,7 +226,7 @@ PanelWindow {
                     }
 
                     function removeThisNotif() {
-                        popupWindow.removeNotif(delegateWrapper.popupUid);
+                        NotificationManager.dismissNotification(delegateWrapper.popupUid);
                     }
 
                     Loader {
@@ -346,10 +319,4 @@ PanelWindow {
         }
     }
 
-    Connections {
-        target: NotificationManager
-        function onPopupAdded(uid, notif) {
-            popupWindow.storeNotif(uid, notif);
-        }
-    }
 }

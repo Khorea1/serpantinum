@@ -123,12 +123,7 @@ Item {
     property string diskUsedText: SysData.diskGb > 0 ? (SysData.diskGb.toFixed(1) + "G") : "..."
     property string diskTotalText: SysData.diskTotalGb > 0 ? (SysData.diskTotalGb.toFixed(1) + "G") : ""
 
-    function formatBytes(bytes) {
-        if (bytes <= 0 || isNaN(bytes)) return "0 B/s";
-        let k = 1024, sizes = ["B/s", "KB/s", "MB/s", "GB/s"];
-        let i = Math.floor(Math.log(bytes) / Math.log(k));
-        return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
-    }
+    function formatBytes(bytes) { return SysData.formatBytes(bytes); }
 
     Item {
         id: orientedRoot
@@ -222,20 +217,6 @@ Item {
             ColumnLayout {
                 anchors.centerIn: parent
                 spacing: root.s(6)
-
-                ClickButton {
-                    Layout.alignment: Qt.AlignHCenter
-                    buttonText: SysData.isScanningNet ? "Scanning..." : "Scan"
-                    buttonIcon: SysData.isScanningNet ? "\uF110" : "\uF021"
-                    iconFontSize: Math.round(root.s(14))
-                    textFontSize: Math.round(root.s(12))
-                    accentColor: root.alpha(root.cSurface1, 0.7)
-                    textColor: root.cText
-                    cornerRadius: Math.round(root.s(8))
-                    horizontalPadding: Math.round(root.s(10))
-                    enabled: !SysData.isScanningNet
-                    onClicked: SysData.scanNetwork()
-                }
 
                 Rectangle {
                     Layout.preferredHeight: root.s(28)

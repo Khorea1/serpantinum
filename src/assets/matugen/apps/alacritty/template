@@ -1,0 +1,31 @@
+[colors.primary]
+background = "{{surface0}}"
+foreground = "{{text}}"
+
+[colors.cursor]
+cursor = "{{blue}}"
+text = "{{on_blue}}"
+
+[colors.selection]
+background = "{{yellow}}"
+text = "{{on_yellow}}"
+
+[colors.normal]
+black = "{{surface1}}"
+red = "{{red}}"
+green = "{{blue}}"
+yellow = "{{peach}}"
+blue = "{{green}}"
+magenta = "{{sapphire}}"
+cyan = "{{yellow}}"
+white = "{{subtext0}}"
+
+[colors.bright]
+black = "{{subtext1}}"
+red = "{{maroon}}"
+green = "{{sapphire}}"
+yellow = "{{pink}}"
+blue = "{{yellow}}"
+magenta = "{{mauve}}"
+cyan = "{{pink}}"
+white = "{{text}}"

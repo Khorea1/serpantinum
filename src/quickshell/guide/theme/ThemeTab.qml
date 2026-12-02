@@ -342,8 +342,8 @@ Item {
     onVisibleChanged: {
         if (visible) {
             activateTab();
-            Qt.callLater(function() { themesGrid.forceLayout(); });
         } else {
+            themeTabRoot.showAppThemes = false;
             if (fontDropdown.isOpen) fontDropdown.closePopup();
             if (wpDirDropdown.isOpen) wpDirDropdown.closePopup();
             themeEditorPopup.close();
@@ -434,6 +434,26 @@ Item {
 
     Component.onCompleted: {
         activateTab();
+        if (rootObj && typeof rootObj.registerSearchItem === "function") rootObj.registerSearchItem({
+            id: "app_theming", tab: "theme", title: I18n.t("guide.theme.apps.title"),
+            desc: I18n.t("guide.theme.apps.description"), icon: "󰏗",
+            keywords: "app theming apps kitty foot fuzzel gtk colors palette templates",
+            target: appThemesButton,
+            onSelected: function() { themeTabRoot.showAppThemes = true; }
+        });
+    }
+    Component.onDestruction: {
+        if (rootObj && typeof rootObj.unregisterSearchItem === "function") rootObj.unregisterSearchItem("app_theming");
+    }
+    Connections {
+        target: themeTabRoot.rootObj
+        function onSearchActiveChanged() {
+            if (themeTabRoot.rootObj.searchActive && themeTabRoot.visible) themeTabRoot.showAppThemes = false;
+        }
+        function onHighlightTokenChanged() {
+            if (themeTabRoot.visible && themeTabRoot.rootObj.highlightedSettingId !== "app_theming")
+                themeTabRoot.showAppThemes = false;
+        }
     }
 
     function saveCustomTheme(themeObj) {
@@ -882,9 +902,57 @@ Item {
         }
     }
 
+    property bool showAppThemes: false
+
+    RowLayout {
+        id: themeNavigation
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.margins: rootObj.s(8)
+        spacing: rootObj.s(8)
+        ClickButton {
+            Layout.fillWidth: true
+            Layout.preferredHeight: rootObj.s(34)
+            buttonText: I18n.t("guide.theme.apps.appearance")
+            buttonIcon: "󰏘"
+            accentColor: !themeTabRoot.showAppThemes ? ThemeBackend.mauve : ThemeBackend.surface0
+            textColor: !themeTabRoot.showAppThemes ? ThemeBackend.crust : ThemeBackend.text
+            cornerRadius: ThemeBackend.borderRadius
+            onClicked: themeTabRoot.showAppThemes = false
+        }
+        ClickButton {
+            id: appThemesButton
+            function triggerHighlightAnimation() { themeTabRoot.showAppThemes = true; }
+            Layout.fillWidth: true
+            Layout.preferredHeight: rootObj.s(34)
+            buttonText: I18n.t("guide.theme.apps.title")
+            buttonIcon: "󰏗"
+            accentColor: themeTabRoot.showAppThemes ? ThemeBackend.mauve : ThemeBackend.surface0
+            textColor: themeTabRoot.showAppThemes ? ThemeBackend.crust : ThemeBackend.text
+            cornerRadius: ThemeBackend.borderRadius
+            onClicked: themeTabRoot.showAppThemes = true
+        }
+    }
+
+    Loader {
+        anchors.top: themeNavigation.bottom
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.topMargin: rootObj.s(8)
+        active: themeTabRoot.showAppThemes && themeTabRoot.visible
+        visible: active
+        sourceComponent: ThemeAppsTab { rootObj: themeTabRoot.rootObj }
+    }
+
     Flickable {
-        anchors.fill: parent
-        anchors.topMargin: rootObj.s(4)
+        anchors.top: themeNavigation.bottom
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        visible: !themeTabRoot.showAppThemes
+        anchors.topMargin: rootObj.s(8)
         anchors.leftMargin: rootObj.s(8)
         anchors.rightMargin: rootObj.s(8)
         anchors.bottomMargin: rootObj.s(4)

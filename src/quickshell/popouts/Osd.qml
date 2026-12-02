@@ -152,16 +152,7 @@ PanelWindow {
         OsdController.hide();
     }
 
-    property string barStyle: {
-        if (!barConfig) return "modular";
-        let s = barConfig.style;
-        if (typeof s === "string") return s;
-        if (s && typeof s === "object") {
-            if (s.fill || s.mode === "fill") return "fill";
-            if (s.solid || s.mode === "solid") return "solid";
-        }
-        return "modular";
-    }
+    property string barStyle: SurfaceRegistry.barStyle(barConfig)
 
     onBarStyleChanged: {
         OsdController.hide();
@@ -179,7 +170,7 @@ PanelWindow {
     }
 
     property bool isFullscreen: OsdController.isFullscreen
-    readonly property bool isBarEffectivelyHidden: barAutohide || isFullscreen
+    readonly property bool isBarEffectivelyHidden: SurfaceRegistry.barHidden(osdWindow.screen, barAutohide || isFullscreen)
     property bool isSideBar: barPosition === "left" || barPosition === "right"
     property bool isRightBar: barPosition === "right"
     property bool isBottomBar: barPosition === "bottom"
@@ -647,12 +638,6 @@ PanelWindow {
                 IconButton {
                     Layout.alignment: Qt.AlignHCenter
                     size: osdWindow.s(26)
-                    iconOffsetX: {
-                        if (osdWindow.kind === "airplane" || osdWindow.kind === "capslock") return -1;
-                        if (osdWindow.kind === "volume") return -1;
-                        if (osdWindow.kind === "mic") return 0;
-                        return -3;
-                    }
                     cornerRadius: osdWindow.s(8)
                     buttonIcon: {
                         if (osdWindow.kind === "volume") {
@@ -806,12 +791,6 @@ PanelWindow {
                         anchors.centerIn: parent
                         size: osdWindow.s(30)
                         cornerRadius: osdWindow.s(8)
-                        iconOffsetX: {
-                            if (osdWindow.kind === "airplane" || osdWindow.kind === "capslock") return -1;
-                            if (osdWindow.kind === "volume") return -1;
-                            if (osdWindow.kind === "mic") return 0;
-                            return -3;
-                        }
                         buttonIcon: {
                             if (osdWindow.kind === "volume") {
                                 return osdWindow.isMuted || osdWindow.volVal === 0 ? "󰖁" : (osdWindow.volVal > 50 ? "󰕾" : "󰖀");

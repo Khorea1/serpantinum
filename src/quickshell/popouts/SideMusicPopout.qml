@@ -52,14 +52,7 @@ PanelWindow {
 
     property string barStyle: {
         let dummy = configRevision;
-        if (typeof Config === "undefined" || !Config.rawSettings || !Config.rawSettings.bar) return "modular";
-        let s = Config.rawSettings.bar.style;
-        if (typeof s === "string") return s;
-        if (s && typeof s === "object") {
-            if (s.fill || s.mode === "fill") return "fill";
-            if (s.solid || s.mode === "solid") return "solid";
-        }
-        return "modular";
+        return SurfaceRegistry.barStyle(typeof Config !== "undefined" && Config.rawSettings ? Config.rawSettings.bar : null);
     }
 
     onBarStyleChanged: {
@@ -176,41 +169,13 @@ PanelWindow {
         return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
     }
 
-    property real clampedX: {
-        let w = menuWidth;
-        let x = 0;
-        if (isSideBar) {
-            if (alignRight) {
-                let barEdge = (targetX > sideMusicPopout.width / 2) ? targetX : (sideMusicPopout.width - barHeight);
-                x = isSolid ? (sideMusicPopout.width - barHeight - w) : (barEdge - w - menuMargin);
-            } else {
-                let barEdge = (targetX > 0 && targetX < sideMusicPopout.width / 2) ? targetX : barHeight;
-                x = isSolid ? barHeight : (barEdge + menuMargin);
-            }
-        } else {
-            x = targetX - (w / 2);
-        }
-        let edgeBound = (isSolid && !isSideBar) ? (cornerRadius + s(4)) : s(8);
-        return Math.max(edgeBound, Math.min(sideMusicPopout.width - w - edgeBound, x));
-    }
+    property real clampedX: SurfaceRegistry.popupAxis(sideMusicPopout.width, menuWidth, targetX,
+        isSideBar, alignRight, isSolid, barHeight, menuMargin,
+        (isSolid && !isSideBar) ? (cornerRadius + s(4)) : s(8), 0)
 
-    property real clampedY: {
-        let h = menuHeight;
-        let y = 0;
-        if (isSideBar) {
-            y = targetY - (h / 2) + s(4);
-        } else {
-            if (alignBottom) {
-                let barEdge = (targetY > sideMusicPopout.height / 2) ? targetY : (sideMusicPopout.height - barHeight);
-                y = isSolid ? (sideMusicPopout.height - barHeight - h) : (barEdge - h - menuMargin);
-            } else {
-                let barEdge = (targetY > 0 && targetY < sideMusicPopout.height / 2) ? targetY : barHeight;
-                y = isSolid ? barHeight : (barEdge + menuMargin);
-            }
-        }
-        let edgeBound = (isSolid && isSideBar) ? (cornerRadius + s(4)) : s(8);
-        return Math.max(edgeBound, Math.min(sideMusicPopout.height - h - edgeBound, y));
-    }
+    property real clampedY: SurfaceRegistry.popupAxis(sideMusicPopout.height, menuHeight, targetY,
+        !isSideBar, alignBottom, isSolid, barHeight, menuMargin,
+        (isSolid && isSideBar) ? (cornerRadius + s(4)) : s(8), s(4))
 
     Item {
         id: menuContainer

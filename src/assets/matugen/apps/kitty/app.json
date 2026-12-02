@@ -1,0 +1,15 @@
+{
+  "name": "Kitty",
+  "category": "terminals",
+  "binaries": [
+    "kitty"
+  ],
+  "output": "kitty.conf",
+  "comment": "#",
+  "manual": "include {path}",
+  "link": {
+    "file": "kitty/kitty.conf",
+    "line": "include {path}",
+    "position": "end"
+  }
+}

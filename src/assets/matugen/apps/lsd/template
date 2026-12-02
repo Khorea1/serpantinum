@@ -1,0 +1,38 @@
+user: [{{blue:red}}, {{blue:green}}, {{blue:blue}}]
+group: [{{green:red}}, {{green:green}}, {{green:blue}}]
+permission:
+  read: [{{peach:red}}, {{peach:green}}, {{peach:blue}}]
+  write: [{{red:red}}, {{red:green}}, {{red:blue}}]
+  exec: [{{green:red}}, {{green:green}}, {{green:blue}}]
+  exec-sticky: [{{sapphire:red}}, {{sapphire:green}}, {{sapphire:blue}}]
+  no-access: [{{subtext1:red}}, {{subtext1:green}}, {{subtext1:blue}}]
+  octal: [{{peach:red}}, {{peach:green}}, {{peach:blue}}]
+  acl: [{{green:red}}, {{green:green}}, {{green:blue}}]
+  context: [{{subtext1:red}}, {{subtext1:green}}, {{subtext1:blue}}]
+date:
+  hour-old: [{{blue:red}}, {{blue:green}}, {{blue:blue}}]
+  day-old: [{{subtext0:red}}, {{subtext0:green}}, {{subtext0:blue}}]
+  older: [{{subtext1:red}}, {{subtext1:green}}, {{subtext1:blue}}]
+size:
+  none: [{{subtext1:red}}, {{subtext1:green}}, {{subtext1:blue}}]
+  small: [{{green:red}}, {{green:green}}, {{green:blue}}]
+  medium: [{{peach:red}}, {{peach:green}}, {{peach:blue}}]
+  large: [{{red:red}}, {{red:green}}, {{red:blue}}]
+inode:
+  valid: [{{subtext0:red}}, {{subtext0:green}}, {{subtext0:blue}}]
+  invalid: [{{red:red}}, {{red:green}}, {{red:blue}}]
+links:
+  valid: [{{peach:red}}, {{peach:green}}, {{peach:blue}}]
+  invalid: [{{red:red}}, {{red:green}}, {{red:blue}}]
+git-status:
+  default: [{{subtext0:red}}, {{subtext0:green}}, {{subtext0:blue}}]
+  unmodified: [{{subtext1:red}}, {{subtext1:green}}, {{subtext1:blue}}]
+  ignored: [{{surface1:red}}, {{surface1:green}}, {{surface1:blue}}]
+  new-in-index: [{{blue:red}}, {{blue:green}}, {{blue:blue}}]
+  new-in-workdir: [{{blue:red}}, {{blue:green}}, {{blue:blue}}]
+  typechange: [{{peach:red}}, {{peach:green}}, {{peach:blue}}]
+  deleted: [{{red:red}}, {{red:green}}, {{red:blue}}]
+  renamed: [{{green:red}}, {{green:green}}, {{green:blue}}]
+  modified: [{{peach:red}}, {{peach:green}}, {{peach:blue}}]
+  conflicted: [{{red:red}}, {{red:green}}, {{red:blue}}]
+tree-edge: [{{surface1:red}}, {{surface1:green}}, {{surface1:blue}}]

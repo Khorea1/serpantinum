@@ -1,0 +1,14 @@
+{
+  "name": "Helix",
+  "category": "editors",
+  "binaries": [
+    "hx"
+  ],
+  "output": "helix.toml",
+  "comment": "#",
+  "manual": "Install the theme file in helix/themes/serpantinum.toml and set theme = \"serpantinum\".",
+  "install": {
+    "root": "config",
+    "file": "helix/themes/serpantinum.toml"
+  }
+}
