@@ -17,6 +17,19 @@ Item {
     property string kernelVersion: ""
     property string uptime: ""
     property int uptimeSeconds: 0
+    property real bootTime: 0
+    property int uptimeConsumers: 0
+
+    function registerUptime() { root.uptimeConsumers++; }
+    function unregisterUptime() { root.uptimeConsumers = Math.max(0, root.uptimeConsumers - 1); }
+
+    Timer {
+        interval: 30000
+        repeat: true
+        running: root.uptimeConsumers > 0
+        triggeredOnStart: true
+        onTriggered: uptimeFile.reload()
+    }
 
     property string cpuModel: ""
     property int cpuCores: 0
@@ -182,6 +195,7 @@ Item {
             if (parts.length > 0) {
                 let sec = Math.floor(parseFloat(parts[0]));
                 root.uptimeSeconds = sec;
+                root.bootTime = Date.now() - sec * 1000;
                 let d = Math.floor(sec / 86400);
                 let h = Math.floor((sec % 86400) / 3600);
                 let m = Math.floor((sec % 3600) / 60);
@@ -205,8 +219,8 @@ Item {
             "disk_mod=$(lsblk -d -n -o MODEL 2>/dev/null | grep -v '^$' | head -n1); " +
             "[ -z \"$disk_mod\" ] && disk_mod=\"Generic Drive\"; " +
             "df_out=$(df -B1 / 2>/dev/null | awk 'NR==2 {print $2\"|\"$3\"|\"$5}'); " +
-            "cropped_avatar=\"" + Caching.getCacheDir("avatar") + "/avatar_cropped.png\"; " +
-            "cfg_avatar=\"" + (Config.getSetting("general", {}).avatarPath || "") + "\"; " +
+            "cropped_avatar=\"$1\"; " +
+            "cfg_avatar=\"$2\"; " +
             "avatar=\"\"; " +
             "if [ -f \"$cropped_avatar\" ]; then avatar=\"$cropped_avatar\"; " +
             "elif [ -n \"$cfg_avatar\" ] && [ -f \"$cfg_avatar\" ]; then avatar=\"$cfg_avatar\"; " +
@@ -221,7 +235,10 @@ Item {
                     "has_battery=1; break; " +
                 "fi; " +
             "done; " +
-            "echo \"$gpu|$disk_mod|$df_out|$avatar|$has_battery\""
+            "echo \"$gpu|$disk_mod|$df_out|$avatar|$has_battery\"",
+            "_",
+            Caching.getCacheDir("avatar") + "/avatar_cropped.png",
+            Config.getSetting("general", {}).avatarPath || ""
         ]
         stdout: StdioCollector {
             onStreamFinished: {
