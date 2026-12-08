@@ -1,0 +1,10 @@
+{
+  "name": "spotify-player",
+  "category": "apps",
+  "binaries": [
+    "spotify_player"
+  ],
+  "output": "spotify-player.toml",
+  "comment": "#",
+  "manual": "Merge {path} into spotify-player/theme.toml, then select theme = \"serpantinum\" in app.toml. Do not overwrite other themes."
+}

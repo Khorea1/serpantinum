@@ -9,6 +9,7 @@ import "../"
 
 Notification {
     id: faceRoot
+    styleType: "screenshot"
 
     fullSummary: model ? (model.summary || I18n.t("notifications.types.screenshot.fallback_summary")) : ""
     fullBody: model && model.body !== "" ? model.body : I18n.t("notifications.types.screenshot.click_to_open")
@@ -57,7 +58,7 @@ Notification {
             Rectangle {
                 id: bgMask
                 anchors.fill: parent
-                radius: 0
+                radius: faceRoot.cardRadius
                 color: "black"
                 visible: false
             }
@@ -88,7 +89,7 @@ Notification {
 
             Rectangle {
                 anchors.fill: parent
-                radius: 0
+                radius: faceRoot.cardRadius
                 gradient: Gradient {
                     orientation: Gradient.Vertical
                     GradientStop { position: 0.0; color: Qt.alpha(ThemeBackend.surface0, 0.45) }

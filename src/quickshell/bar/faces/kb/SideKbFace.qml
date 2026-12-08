@@ -21,23 +21,57 @@ Item {
     property string kbLayout: "US"
     property bool showLayout: false
     property alias kbPill: kbBtn
-    property bool isNiri: false
-    property bool isSway: false
+    readonly property bool isNiri: NiriState.isNiri
+    readonly property bool isSway: SystemInfo.desktopEnv.toLowerCase().indexOf("sway") !== -1
+    readonly property bool moduleActive: !module || module.moduleActive
+    property bool niriSubscribed: false
+    property bool subscriptionReady: false
+
+    function syncNiriSubscription() {
+        if (!subscriptionReady) return;
+        let want = isNiri && moduleActive;
+        if (want === niriSubscribed) return;
+        niriSubscribed = want;
+        if (want) NiriState.subscribe();
+        else NiriState.unsubscribe();
+    }
+
+    function applyNiriLayout() {
+        if (!root.isNiri || !root.moduleActive) return;
+        if (NiriState.keyboardReady) root.kbLayout = NiriState.shortKeyboardLayout;
+        if ((NiriState.keyboardReady || NiriState.ready) && barWindow) barWindow.fastPollerLoaded = true;
+    }
 
     Component.onCompleted: {
-        let de = SystemInfo.desktopEnv ? SystemInfo.desktopEnv.toLowerCase() : "";
-        root.isNiri = de.indexOf("niri") !== -1;
-        root.isSway = de.indexOf("sway") !== -1;
+        subscriptionReady = true;
+        syncNiriSubscription();
+        applyNiriLayout();
+    }
+
+    Component.onDestruction: {
+        if (niriSubscribed) NiriState.unsubscribe();
+    }
+
+    Connections {
+        target: NiriState
+        enabled: root.isNiri
+        function onShortKeyboardLayoutChanged() { root.applyNiriLayout(); }
+        function onKeyboardReadyChanged() { root.applyNiriLayout(); }
+        function onReadyChanged() { root.applyNiriLayout(); }
     }
 
     Connections {
         target: module || null
         function onModuleActiveChanged() {
+            root.syncNiriSubscription();
+            if (root.isNiri) {
+                root.applyNiriLayout();
+                return;
+            }
             if (module && !module.moduleActive) {
                 kbPoller.running = false;
                 kbWaiter.running = false;
-            } else {
-                kbPoller.running = false;
+            } else if (!kbPoller.running) {
                 kbPoller.running = true;
             }
         }
@@ -45,22 +79,19 @@ Item {
 
     Process {
         id: kbPoller
-        running: !module || module.moduleActive
+        running: root.moduleActive && !root.isNiri
         command: [
             "bash",
             "-c",
-            root.isNiri
-                ? "layout=$(niri msg -j keyboard-layouts 2>/dev/null | jq -r '.names[.current_idx] // empty' | head -n1); [[ -z \"$layout\" || \"$layout\" == \"null\" ]] && layout=\"US\"; echo \"${layout:0:2}\" | tr '[:lower:]' '[:upper:]'"
-                : (root.isSway
-                    ? "layout=$(swaymsg -t get_inputs 2>/dev/null | jq -r '[.[] | select(.type == \"keyboard\" and .xkb_active_layout_name != null)] | .[0].xkb_active_layout_name // empty' | head -n1); [[ -z \"$layout\" || \"$layout\" == \"null\" ]] && layout=\"US\"; echo \"${layout:0:2}\" | tr '[:lower:]' '[:upper:]'"
-                    : "layout=$(LC_ALL=C hyprctl devices -j 2>/dev/null | jq -r '(.keyboards[] | select(.main == true) | .active_keymap) // .keyboards[0].active_keymap // empty' | head -n1); [[ -z \"$layout\" || \"$layout\" == \"null\" ]] && layout=\"US\"; echo \"${layout:0:2}\" | tr '[:lower:]' '[:upper:]'")
+            root.isSway
+                ? "layout=$(swaymsg -t get_inputs 2>/dev/null | jq -r '[.[] | select(.type == \"keyboard\" and .xkb_active_layout_name != null)] | .[0].xkb_active_layout_name // empty' | head -n1); [[ -z \"$layout\" || \"$layout\" == \"null\" ]] && layout=\"US\"; echo \"${layout:0:2}\" | tr '[:lower:]' '[:upper:]'"
+                : "layout=$(LC_ALL=C hyprctl devices -j 2>/dev/null | jq -r '(.keyboards[] | select(.main == true) | .active_keymap) // .keyboards[0].active_keymap // empty' | head -n1); [[ -z \"$layout\" || \"$layout\" == \"null\" ]] && layout=\"US\"; echo \"${layout:0:2}\" | tr '[:lower:]' '[:upper:]'"
         ]
         stdout: StdioCollector {
             onStreamFinished: {
                 let txt = this.text.trim();
                 if (txt !== "" && root.kbLayout !== txt) root.kbLayout = txt;
-                kbWaiter.running = false;
-                if (!module || module.moduleActive) kbWaiter.running = true;
+                if (root.moduleActive && !root.isNiri && !kbWaiter.running) kbWaiter.running = true;
                 if (barWindow) barWindow.fastPollerLoaded = true;
             }
         }
@@ -71,11 +102,10 @@ Item {
         command: [
             "bash",
             Caching.qsDir + "/watchers/kb_wait.sh",
-            root.isNiri ? "niri" : (root.isSway ? "sway" : "hyprland")
+            root.isSway ? "sway" : "hyprland"
         ]
         onExited: {
-            kbPoller.running = false;
-            if (!module || module.moduleActive) kbPoller.running = true;
+            if (root.moduleActive && !root.isNiri && !kbPoller.running) kbPoller.running = true;
         }
     }
 

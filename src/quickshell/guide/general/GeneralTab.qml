@@ -411,6 +411,74 @@ Item {
 
             SettingsRow {
                 rootObj: generalTabRoot.rootObj
+                icon: "󰎞"
+                title: I18n.t("guide.general.quickactions.notes.title")
+                description: I18n.t("guide.general.quickactions.notes.desc")
+                searchKeywords: "quickactions notes tab"
+
+                Toggle {
+                    checked: generalTabRoot.quickactionsSettings.notesEnabled !== false
+                    accentColor: ThemeBackend.mauve
+                    baseColor: ThemeBackend.surface1
+                    handleColor: ThemeBackend.crust
+                    handleOffColor: ThemeBackend.text
+                    onToggled: function(c) { generalTabRoot.setQuickactionsFeature("notesEnabled", c); }
+                }
+            }
+
+            SettingsRow {
+                rootObj: generalTabRoot.rootObj
+                icon: "󰃬"
+                title: I18n.t("guide.general.quickactions.calculator.title")
+                description: I18n.t("guide.general.quickactions.calculator.desc")
+                searchKeywords: "quickactions calculator tab"
+
+                Toggle {
+                    checked: generalTabRoot.quickactionsSettings.calculatorEnabled !== false
+                    accentColor: ThemeBackend.mauve
+                    baseColor: ThemeBackend.surface1
+                    handleColor: ThemeBackend.crust
+                    handleOffColor: ThemeBackend.text
+                    onToggled: function(c) { generalTabRoot.setQuickactionsFeature("calculatorEnabled", c); }
+                }
+            }
+
+            SettingsRow {
+                rootObj: generalTabRoot.rootObj
+                icon: "󰕾"
+                title: I18n.t("guide.general.nativeaudio.title")
+                description: I18n.t("guide.general.nativeaudio.desc")
+                searchKeywords: "serpantinum-audio easyeffects equalizer pipewire"
+
+                Toggle {
+                    checked: Config.getSetting("general.nativeAudio", false) === true
+                    accentColor: ThemeBackend.mauve
+                    baseColor: ThemeBackend.surface1
+                    handleColor: ThemeBackend.crust
+                    handleOffColor: ThemeBackend.text
+                    onToggled: function(c) { if (Config.dataReady) Config.setSetting("general.nativeAudio", c); }
+                }
+            }
+
+            SettingsRow {
+                rootObj: generalTabRoot.rootObj
+                icon: "󰝾"
+                title: I18n.t("guide.general.nativevisualizer.title")
+                description: I18n.t("guide.general.nativevisualizer.desc")
+                searchKeywords: "serpantinum-audio cava spectrum visualizer"
+
+                Toggle {
+                    checked: Config.getSetting("general.nativeVisualizer", false) === true
+                    accentColor: ThemeBackend.mauve
+                    baseColor: ThemeBackend.surface1
+                    handleColor: ThemeBackend.crust
+                    handleOffColor: ThemeBackend.text
+                    onToggled: function(c) { if (Config.dataReady) Config.setSetting("general.nativeVisualizer", c); }
+                }
+            }
+
+            SettingsRow {
+                rootObj: generalTabRoot.rootObj
                 icon: "󰝟"
                 title: I18n.t("guide.general.mutesfx.title") || "Mute SFX"
                 description: I18n.t("guide.general.mutesfx.desc") || "Disable user interface sound effects"

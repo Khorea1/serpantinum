@@ -14,6 +14,11 @@ Variants {
     delegate: Component {
         PanelWindow {
             id: barWindow
+
+            SurfaceRegistration {
+                kind: "bars"
+                surface: barWindow
+            }
             visible: barConfigReady && !shouldHideForRedact
 
             property bool pendingReload: false
@@ -77,14 +82,7 @@ Variants {
 
             property string barStyle: {
                 let dummy = configRevision;
-                if (typeof Config === "undefined" || !Config.rawSettings || !Config.rawSettings.bar) return "modular";
-                let s = Config.rawSettings.bar.style;
-                if (typeof s === "string") return s;
-                if (s && typeof s === "object") {
-                    if (s.fill || s.mode === "fill") return "fill";
-                    if (s.solid || s.mode === "solid") return "solid";
-                }
-                return "modular";
+                return SurfaceRegistry.barStyle(typeof Config !== "undefined" && Config.rawSettings ? Config.rawSettings.bar : null);
             }
             property bool isFill: barStyle === "fill"
             property bool isSolid: barStyle === "solid" || barStyle === "fill"

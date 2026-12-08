@@ -1,0 +1,39 @@
+{
+  "document": {
+    "block_prefix": "\n",
+    "block_suffix": "\n",
+    "color": "{{colors.on_surface.default.hex}}",
+    "margin": 2
+  },
+  "heading": {
+    "color": "{{colors.primary.default.hex}}",
+    "bold": true
+  },
+  "h1": {
+    "color": "{{colors.on_primary.default.hex}}",
+    "background_color": "{{colors.primary.default.hex}}",
+    "bold": true
+  },
+  "block_quote": {
+    "color": "{{colors.on_surface_variant.default.hex}}",
+    "italic": true,
+    "indent": 1,
+    "indent_token": "│ "
+  },
+  "link": {
+    "color": "{{colors.primary.default.hex}}",
+    "underline": true
+  },
+  "code": {
+    "color": "{{colors.tertiary.default.hex}}",
+    "background_color": "{{colors.surface_container_high.default.hex}}"
+  },
+  "code_block": {
+    "color": "{{colors.on_surface.default.hex}}",
+    "margin": 2
+  },
+  "hr": {
+    "color": "{{colors.outline_variant.default.hex}}",
+    "format": "\n────────\n"
+  }
+}

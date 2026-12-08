@@ -1,4 +1,4 @@
-"""Test the real Quickactions tab model in an isolated offscreen QML runtime.
+"""Test Quickactions tabs and fullscreen hover in an isolated offscreen QML runtime.
 
 Usage: python3 -B tests/quickactions-runtime.test.py [checkout] [enabled_tab_count]
 """
@@ -14,7 +14,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECKOUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT
-EXPECTED_COUNT = int(sys.argv[2]) if len(sys.argv) > 2 else 6
+EXPECTED_COUNT = int(sys.argv[2]) if len(sys.argv) > 2 else 8
 
 SHELL = """import QtQuick
 import Quickshell
@@ -22,12 +22,20 @@ import "./quickactions"
 
 ShellRoot {
     Floating {}
-    Timer { interval: 1800; running: true; onTriggered: { console.log("QA_FAIL timeout"); Qt.quit() } }
+    Timer { interval: 3000; running: true; onTriggered: { console.log("QA_FAIL timeout"); Qt.quit() } }
 }
 """
 
 PROBE = """
             Component.onCompleted: console.log("QA_INITIAL", tabCount, activeIndex)
+            QtObject {
+                id: mockToplevel
+                property bool fullscreen: false
+                property var screens: [floatingWidget.screen]
+            }
+            function checkEdge(condition, label) {
+                if (!condition) console.log("QA_FAIL fullscreen", label);
+            }
             Timer {
                 interval: 110
                 repeat: true
@@ -56,10 +64,43 @@ PROBE = """
                         console.log("QA_DROPSHELF", tabCount, tabModules[4].id)
                         Config.setSetting("quickactions", {snakeEnabled: true, dropShelfEnabled: true, musicEnabled: true})
                         phase = 4
-                    } else {
+                    } else if (phase === 4) {
                         console.log("QA_RESTORED", tabCount, tabModules[5].id)
+                        checkEdge(tabModules[6].id === "notes" && tabModules[7].id === "calculator", "new tabs appended");
+                        for (let i = 6; i < 8; i++)
+                            if (moduleRepeater.itemAt(i).status !== Loader.Ready) console.log("QA_FAIL new_loader", i);
+                        activeToplevel = mockToplevel;
+                        checkEdge(edgeHoverEnabled && edgeHitSize > 0, "normal");
+                        handleEdgeEntered("left", height / 2);
+                        checkEdge(peekShowTimer.running, "scheduled");
+                        mockToplevel.fullscreen = true;
+                        checkEdge(!edgeHoverEnabled && edgeHitSize === 0, "input mask");
+                        checkEdge(!peekShowTimer.running, "cancel delayed hover");
+                        handleEdgeEntered("left", height / 2);
+                        handleEdgePositionChanged("left", height / 2);
+                        showPeek("left", height / 2);
+                        checkEdge(!peekShowTimer.running && !isPeekVisible, "blocked hover");
+                        phase = 5;
+                    } else if (phase === 8) {
+                        checkEdge(!isPeekVisible && !isSidebarVisible && pendingMode === "", "no delayed reopening");
+                        mockToplevel.screens = [{name: "other"}];
+                        checkEdge(edgeHoverEnabled && edgeHitSize > 0, "other monitor");
+                        mockToplevel.screens = [floatingWidget.screen];
+                        applyQuickAction("show");
+                        checkEdge(isPinned && (isSidebarVisible || pendingMode === "sidebar"), "explicit open");
+                        applyQuickAction("hide");
+                        mockToplevel.fullscreen = false;
+                        checkEdge(edgeHoverEnabled && edgeHitSize > 0, "leave fullscreen");
+                        showPeek(activeEdge, height / 2);
+                        checkEdge(isPeekVisible, "peek restored");
+                        mockToplevel.fullscreen = true;
+                        checkEdge(!isPeekVisible && !isSidebarVisible, "close existing peek");
+                        mockToplevel.fullscreen = false;
+                        console.log("QA_FULLSCREEN_OK");
                         stop()
                         Qt.quit()
+                    } else {
+                        phase++;
                     }
                 }
             }
@@ -130,15 +171,16 @@ def main() -> None:
         result = subprocess.run(["qs", "-p", str(dest / "shell.qml"), "--no-color"],
                                 env=env, capture_output=True, text=True, timeout=8, check=False)
         output = result.stdout + result.stderr
-        expected = ("QA_INITIAL 3 0",
+        expected = ("QA_INITIAL 5 0",
                     f"QA_CONFIGURED {EXPECTED_COUNT} 0 {EXPECTED_COUNT}",
-                    "QA_CLAMPED 3 2 3",
-                    "QA_SNAKE 4 snake",
-                    "QA_DROPSHELF 5 dropshelf",
-                    "QA_RESTORED 6 music")
+                    "QA_CLAMPED 5 4 5",
+                    "QA_SNAKE 6 snake",
+                    "QA_DROPSHELF 7 dropshelf",
+                    "QA_RESTORED 8 music",
+                    "QA_FULLSCREEN_OK")
         if result.returncode or any(marker not in output for marker in expected) or "QA_FAIL" in output:
             raise AssertionError(f"Quickactions QML failed:\n{output}")
-    print(f"Quickactions QML: initial {EXPECTED_COUNT} tabs, removal clamp, and live re-enabling OK")
+    print(f"Quickactions QML: initial {EXPECTED_COUNT} tabs, removal clamp, live re-enabling and fullscreen hover OK")
 
 
 if __name__ == "__main__":

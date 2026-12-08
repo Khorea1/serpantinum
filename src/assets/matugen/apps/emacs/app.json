@@ -1,0 +1,14 @@
+{
+  "name": "Emacs",
+  "category": "editors",
+  "binaries": [
+    "emacs"
+  ],
+  "output": "serpantinum-theme.el",
+  "comment": ";",
+  "manual": "Install the theme link in $XDG_CONFIG_HOME/emacs, or link {path} into ~/.emacs.d or Doom themes manually. Run M-x load-theme RET serpantinum RET.",
+  "install": {
+    "root": "config",
+    "file": "emacs/serpantinum-theme.el"
+  }
+}

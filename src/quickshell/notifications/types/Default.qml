@@ -5,9 +5,11 @@ import Quickshell
 import "../../"
 import "../../reusables"
 import "../"
+import "../NotificationStyle.js" as Styles
 
 Notification {
     id: faceRoot
+    styleType: Styles.defaultType(model ? model.appName : "")
 
     fullSummary: model ? (model.summary || I18n.t("notifications.types.default.fallback_summary")) : ""
     fullBody: model ? (model.body || "") : ""

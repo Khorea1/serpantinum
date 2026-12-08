@@ -1,0 +1,14 @@
+{
+  "name": "Zellij",
+  "category": "tools",
+  "binaries": [
+    "zellij"
+  ],
+  "output": "zellij.kdl",
+  "comment": "//",
+  "manual": "Install the theme file in zellij/themes/serpantinum.kdl; set theme \"serpantinum\".",
+  "install": {
+    "root": "config",
+    "file": "zellij/themes/serpantinum.kdl"
+  }
+}

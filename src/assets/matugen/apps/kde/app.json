@@ -1,0 +1,16 @@
+{
+  "name": "KDE color scheme",
+  "category": "apps",
+  "binaries": [
+    "systemsettings",
+    "dolphin",
+    "kcolorchooser"
+  ],
+  "output": "Serpantinum.colors",
+  "comment": "#",
+  "manual": "Install the theme file and select Serpantinum in KDE color settings.",
+  "install": {
+    "root": "data",
+    "file": "color-schemes/Serpantinum.colors"
+  }
+}

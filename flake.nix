@@ -18,6 +18,7 @@
     in
     {
       overlays.default = final: _prev: {
+        serpantinum-audio = final.callPackage ./nix/audio.nix { };
         serpantinum = final.callPackage ./nix/package.nix {
           rev = self.rev or self.dirtyRev or "dirty";
         };
@@ -30,6 +31,7 @@
             rev = self.rev or self.dirtyRev or "dirty";
           };
           serpantinum = self.packages.${system}.default;
+          serpantinum-audio = pkgs.callPackage ./nix/audio.nix { };
         });
 
       apps = forAllSystems (system: {

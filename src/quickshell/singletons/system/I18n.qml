@@ -14,6 +14,10 @@ Item {
 
     signal languageChanged()
 
+    onCurrentLangChanged: {
+        if (root.isReady) root.languageChanged();
+    }
+
     Connections {
         target: Config
         function onSettingsLoaded() {
@@ -21,7 +25,6 @@ Item {
             let lang = (gen && gen.language) ? gen.language : root.systemLanguage();
             if (lang !== root.currentLang) {
                 root.currentLang = lang;
-                root.languageChanged();
             }
         }
     }
@@ -31,7 +34,8 @@ Item {
         command: [
             "bash",
             "-c",
-            `ls "${root.i18nDir}"/*.json >/dev/null 2>&1 && jq -n 'reduce inputs as $i ( {}; . + { ($i | input_filename | split("/") | last | rtrimstr(".json")): $i } )' "${root.i18nDir}"/*.json || echo "{}"`
+            `jq -n 'reduce inputs as $i ( {}; . + { ($i | input_filename | split("/") | last | rtrimstr(".json")): $i } )' "$1"/*.json`,
+            "serpantinum-i18n", root.i18nDir
         ]
         running: true
         stdout: StdioCollector {
@@ -46,8 +50,13 @@ Item {
                 } catch (e) {
                     root.translations = {};
                 }
-                root.isReady = true;
-                root.languageChanged();
+                // Never announce readiness before the English fallback has loaded.
+                root.isReady = !!root.translations && !!root.translations.en
+                    && typeof root.translations.en === "object"
+                    && !Array.isArray(root.translations.en)
+                    && Object.keys(root.translations.en).length > 0;
+                if (root.isReady) root.languageChanged();
+                else console.warn("I18n: could not load the English fallback");
             }
         }
     }
@@ -75,19 +84,20 @@ Item {
     }
 
     function t(key, args) {
-        if (!root.isReady) return key;
+        let fallback = typeof args === "string" ? args : key;
+        if (!root.isReady) return fallback;
 
         let text = resolveKey(root.currentLang, key);
         if (text === null && root.currentLang !== "en") {
             text = resolveKey("en", key);
         }
 
-        if (text === null) return key;
+        if (text === null) return fallback;
 
         if (args && typeof args === "object") {
-            for (let k in args) {
-                text = text.replace(new RegExp("\\{" + k + "\\}", "g"), args[k]);
-            }
+            // Substitute literal values without treating them as replacement patterns.
+            text = text.replace(/\{([^{}]+)\}/g, (match, name) =>
+                Object.prototype.hasOwnProperty.call(args, name) ? String(args[name]) : match);
         }
 
         return text;

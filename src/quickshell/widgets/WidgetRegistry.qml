@@ -407,6 +407,35 @@ QtObject {
                 }
             ]
         },
+        "video": {
+            name: I18n.t("widgets.types.video"),
+            icon: String.fromCodePoint(0xF057E),
+            defaultWidth: 320,
+            defaultHeight: 180,
+            defaultVariant: "rect",
+            requiresFilePicker: true,
+            variants: {
+                "rect":    { file: "faces/video/VideoFaceRect.qml",    icon: "1", label: I18n.t("widgets.variants.rect") },
+                "rounded": { file: "faces/video/VideoFaceRounded.qml", icon: "2", label: I18n.t("widgets.variants.rounded") },
+                "round":   { file: "faces/video/VideoFaceRound.qml",   icon: "3", label: I18n.t("widgets.variants.round") }
+            },
+            additionalSettings: [
+                {
+                    id: "pickImage",
+                    icon: String.fromCodePoint(0xF057E),
+                    iconFontSize: 16,
+                    action: "pickImage",
+                    row: "top",
+                    accentColor: "surface0",
+                    textColor: "mauve"
+                },
+                {
+                    id: "muted",
+                    row: "bottom",
+                    source: "faces/video/VideoMuteControl.qml"
+                }
+            ]
+        },
         "user": {
             name: I18n.t("widgets.types.user"),
             icon: String.fromCodePoint(0xF0004),

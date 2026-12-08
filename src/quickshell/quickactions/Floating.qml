@@ -41,7 +41,23 @@ Variants {
             property real leftBound: barPosition === "left" ? barInset : 0
             property real rightBound: floatingWidget.width - (barPosition === "right" ? barInset : 0)
 
-            property real edgeHitSize: Math.max(2, Math.round(s(3)))
+            property var activeToplevel: ToplevelManager.activeToplevel
+            readonly property bool edgeHoverEnabled: {
+                if (!activeToplevel || !activeToplevel.fullscreen) return true;
+                let screens = activeToplevel.screens;
+                return screens && screens.length > 0 ? screens.indexOf(floatingWidget.screen) === -1 : false;
+            }
+
+            onEdgeHoverEnabledChanged: {
+                if (!edgeHoverEnabled) {
+                    peekShowTimer.stop();
+                    peekHideTimer.stop();
+                    if (!isPinned) closeQuickactions();
+                }
+            }
+
+            // Zero-sized edge regions also release Wayland pointer input.
+            property real edgeHitSize: edgeHoverEnabled ? Math.max(2, Math.round(s(3))) : 0
 
             property var defaultDockSettings: ({
                 "enabled": true,
@@ -96,7 +112,7 @@ Variants {
                 let count = effectiveDockItemCount;
                 let contentLen = count * s(dockElementSize) + Math.max(0, count - 1) * spacing;
                 let baseLen = contentLen + s(20) + (dockOuterCornerRadius * 2) + s(12);
-                return baseLen * 1.2;
+                return SurfaceRegistry.dockLength(floatingWidget.screen, baseLen * 1.2);
             }
 
             property real dockHStart: Math.max(leftBound, Math.round((floatingWidget.width - dockLength) / 2))
@@ -129,12 +145,13 @@ Variants {
             readonly property real rightEdgeB_y: isDockOnRight ? dockVEnd : bottomBound
             readonly property real rightEdgeB_h: (barPosition === "right" || !isDockOnRight) ? 0 : Math.max(0, bottomBound - dockVEnd)
 
-            readonly property bool isAnyEdgeHovered: topEdgeA.containsMouse || topEdgeB.containsMouse ||
+            readonly property bool isAnyEdgeHovered: edgeHoverEnabled && (topEdgeA.containsMouse || topEdgeB.containsMouse ||
                                                      bottomEdgeA.containsMouse || bottomEdgeB.containsMouse ||
                                                      leftEdgeA.containsMouse || leftEdgeB.containsMouse ||
-                                                     rightEdgeA.containsMouse || rightEdgeB.containsMouse
+                                                     rightEdgeA.containsMouse || rightEdgeB.containsMouse)
 
             function handleEdgeEntered(edge, mousePos) {
+                if (!edgeHoverEnabled) return;
                 SysData.prewarm();
                 peekHideTimer.stop();
                 if (floatingWidget.isSidebarVisible || floatingWidget.pendingMode === "sidebar") {
@@ -149,6 +166,7 @@ Variants {
             }
 
             function handleEdgePositionChanged(edge, mousePos) {
+                if (!edgeHoverEnabled) return;
                 if (floatingWidget.isSidebarVisible || floatingWidget.pendingMode === "sidebar") {
                     floatingWidget.showSidebar(edge, mousePos);
                 } else if (floatingWidget.isPeekVisible) {
@@ -159,6 +177,7 @@ Variants {
             }
 
             function handleEdgeExited() {
+                if (!edgeHoverEnabled) return;
                 peekShowTimer.stop();
                 peekHideTimer.restart();
             }
@@ -222,8 +241,13 @@ Variants {
                 focus: true
                 onActiveFocusChanged: {
                     if (!activeFocus && !floatingWidget.isPinned) {
-                        floatingWidget.isExpanded = false;
-                        hideTimer.restart();
+                        // Text editors need focus without collapsing their own panel.
+                        Qt.callLater(function() {
+                            if (!focusTracker.activeFocus && !floatingWidget.isPinned && !floatingWidget.childInputFocused()) {
+                                floatingWidget.isExpanded = false;
+                                hideTimer.restart();
+                            }
+                        });
                     }
                 }
             }
@@ -254,6 +278,14 @@ Variants {
                 let settings = Config.getSetting("quickactions", {});
                 return settings && settings.musicEnabled === true;
             }
+            property bool notesEnabled: {
+                let revision = configRevision;
+                return Config.getSetting("quickactions", {}).notesEnabled !== false;
+            }
+            property bool calculatorEnabled: {
+                let revision = configRevision;
+                return Config.getSetting("quickactions", {}).calculatorEnabled !== false;
+            }
             property var tabModules: {
                 let tabs = [
                     { id: "draw", file: "actions/DrawAction.qml", label: I18n.t("quickactions.tabs.draw"), icon: "󰏘", lazy: false },
@@ -269,6 +301,8 @@ Variants {
                 if (musicEnabled) {
                     tabs.push({ id: "music", file: "actions/Music.qml", label: I18n.t("quickactions.tabs.music"), icon: "󰎆", lazy: true });
                 }
+                if (notesEnabled) tabs.push({ id: "notes", file: "actions/Notes.qml", label: I18n.t("quickactions.tabs.notes"), icon: "󰎞", lazy: false });
+                if (calculatorEnabled) tabs.push({ id: "calculator", file: "actions/Calculator.qml", label: I18n.t("quickactions.tabs.calculator"), icon: "󰃬", lazy: false });
                 return tabs;
             }
 
@@ -373,6 +407,12 @@ Variants {
                 else kickTimer();
             }
 
+            function childInputFocused() {
+                if (!isExpanded || activeIndex < 0 || activeIndex >= moduleRepeater.count) return false;
+                let loader = moduleRepeater.itemAt(activeIndex);
+                return !!(loader && loader.item && loader.item.hasInputFocus === true);
+            }
+
             function childIntercepts(sequenceStr) {
                 if (!isExpanded) return false;
 
@@ -445,7 +485,7 @@ Variants {
                         floatingWidget.kickTimer();
                     } else if (!floatingWidget.isPinned) {
                         floatingWidget.isSidebarVisible = false;
-                        floatingWidget.isPeekVisible = true;
+                        floatingWidget.isPeekVisible = floatingWidget.edgeHoverEnabled;
                         peekHideTimer.restart();
                     }
                 }
@@ -475,7 +515,7 @@ Variants {
                     isExpanded = false;
                     if (!isPinned) {
                         isSidebarVisible = false;
-                        isPeekVisible = true;
+                        isPeekVisible = edgeHoverEnabled;
                         peekHideTimer.restart();
                     }
                 }
@@ -704,7 +744,7 @@ Variants {
                         floatingWidget.isExpanded = floatingWidget.pendingWasExpanded;
                         floatingWidget.isPeekVisible = false;
                         hideTimer.restart();
-                    } else if (floatingWidget.pendingMode === "peek") {
+                    } else if (floatingWidget.pendingMode === "peek" && floatingWidget.edgeHoverEnabled) {
                         floatingWidget.isPeekVisible = true;
                         floatingWidget.isSidebarVisible = false;
                         floatingWidget.isExpanded = false;
@@ -773,6 +813,7 @@ Variants {
             }
 
             function showPeek(edge, pos) {
+                if (!edgeHoverEnabled) return;
                 SysData.prewarm();
                 if (isPinned || isSidebarVisible || pendingMode === "sidebar" || edge === barPosition) return;
 
@@ -871,6 +912,7 @@ Variants {
                 interval: floatingWidget.useGraceTimer ? 3000 : 800
                 onTriggered: {
                     if (floatingWidget.isPinned) return;
+                    if (floatingWidget.childInputFocused()) { hideTimer.restart(); return; }
 
                     if ((typeof sidebarDragArea !== "undefined" && sidebarDragArea.pressed) ||
                         (typeof peekMouse !== "undefined" && peekMouse.pressed) ||
@@ -891,6 +933,7 @@ Variants {
                 property string pendingShowEdge: ""
                 property real pendingShowPos: 0
                 onTriggered: {
+                    if (!floatingWidget.edgeHoverEnabled) return;
                     if (floatingWidget.isSidebarVisible || floatingWidget.pendingMode === "sidebar") {
                         floatingWidget.showSidebar(pendingShowEdge, pendingShowPos);
                     } else {
@@ -910,7 +953,7 @@ Variants {
                     width: floatingWidget.topEdgeA_w
                     height: floatingWidget.edgeHitSize
                     hoverEnabled: true
-                    enabled: width > 0
+                    enabled: floatingWidget.edgeHoverEnabled && width > 0
                     onEntered: floatingWidget.handleEdgeEntered("top", mouseX + x)
                     onPositionChanged: mouse => floatingWidget.handleEdgePositionChanged("top", mouse.x + x)
                     onExited: floatingWidget.handleEdgeExited()
@@ -923,7 +966,7 @@ Variants {
                     width: floatingWidget.topEdgeB_w
                     height: floatingWidget.edgeHitSize
                     hoverEnabled: true
-                    enabled: width > 0
+                    enabled: floatingWidget.edgeHoverEnabled && width > 0
                     onEntered: floatingWidget.handleEdgeEntered("top", mouseX + x)
                     onPositionChanged: mouse => floatingWidget.handleEdgePositionChanged("top", mouse.x + x)
                     onExited: floatingWidget.handleEdgeExited()
@@ -936,7 +979,7 @@ Variants {
                     width: floatingWidget.bottomEdgeA_w
                     height: floatingWidget.edgeHitSize
                     hoverEnabled: true
-                    enabled: width > 0
+                    enabled: floatingWidget.edgeHoverEnabled && width > 0
                     onEntered: floatingWidget.handleEdgeEntered("bottom", mouseX + x)
                     onPositionChanged: mouse => floatingWidget.handleEdgePositionChanged("bottom", mouse.x + x)
                     onExited: floatingWidget.handleEdgeExited()
@@ -949,7 +992,7 @@ Variants {
                     width: floatingWidget.bottomEdgeB_w
                     height: floatingWidget.edgeHitSize
                     hoverEnabled: true
-                    enabled: width > 0
+                    enabled: floatingWidget.edgeHoverEnabled && width > 0
                     onEntered: floatingWidget.handleEdgeEntered("bottom", mouseX + x)
                     onPositionChanged: mouse => floatingWidget.handleEdgePositionChanged("bottom", mouse.x + x)
                     onExited: floatingWidget.handleEdgeExited()
@@ -962,7 +1005,7 @@ Variants {
                     width: floatingWidget.edgeHitSize
                     height: floatingWidget.leftEdgeA_h
                     hoverEnabled: true
-                    enabled: height > 0
+                    enabled: floatingWidget.edgeHoverEnabled && height > 0
                     onEntered: floatingWidget.handleEdgeEntered("left", mouseY + y)
                     onPositionChanged: mouse => floatingWidget.handleEdgePositionChanged("left", mouse.y + y)
                     onExited: floatingWidget.handleEdgeExited()
@@ -975,7 +1018,7 @@ Variants {
                     width: floatingWidget.edgeHitSize
                     height: floatingWidget.leftEdgeB_h
                     hoverEnabled: true
-                    enabled: height > 0
+                    enabled: floatingWidget.edgeHoverEnabled && height > 0
                     onEntered: floatingWidget.handleEdgeEntered("left", mouseY + y)
                     onPositionChanged: mouse => floatingWidget.handleEdgePositionChanged("left", mouse.y + y)
                     onExited: floatingWidget.handleEdgeExited()
@@ -988,7 +1031,7 @@ Variants {
                     width: floatingWidget.edgeHitSize
                     height: floatingWidget.rightEdgeA_h
                     hoverEnabled: true
-                    enabled: height > 0
+                    enabled: floatingWidget.edgeHoverEnabled && height > 0
                     onEntered: floatingWidget.handleEdgeEntered("right", mouseY + y)
                     onPositionChanged: mouse => floatingWidget.handleEdgePositionChanged("right", mouse.y + y)
                     onExited: floatingWidget.handleEdgeExited()
@@ -1001,7 +1044,7 @@ Variants {
                     width: floatingWidget.edgeHitSize
                     height: floatingWidget.rightEdgeB_h
                     hoverEnabled: true
-                    enabled: height > 0
+                    enabled: floatingWidget.edgeHoverEnabled && height > 0
                     onEntered: floatingWidget.handleEdgeEntered("right", mouseY + y)
                     onPositionChanged: mouse => floatingWidget.handleEdgePositionChanged("right", mouse.y + y)
                     onExited: floatingWidget.handleEdgeExited()
@@ -1077,7 +1120,7 @@ Variants {
                     anchors.fill: parent
                     anchors.margins: -floatingWidget.s(15)
                     hoverEnabled: true
-                    enabled: floatingWidget.isPeekVisible || pressed
+                    enabled: floatingWidget.edgeHoverEnabled && (floatingWidget.isPeekVisible || pressed)
 
                     property real startGlobalX: 0
                     property real startGlobalY: 0

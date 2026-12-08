@@ -395,6 +395,66 @@ Item {
         "preset": "Flat", "pending": false
     })
 
+    readonly property bool nativeAudio: Config.getSetting("general.nativeAudio", false) === true
+    property string audioStatus: "loading"
+    property string audioError: ""
+    property bool dspVisible: false
+    property string nativeActionKind: ""
+    readonly property bool nativeReady: nativeAudio && audioStatus === "ready"
+    readonly property bool equalizerEditable: nativeAudio
+        ? nativeReady && !nativeCommand.running && !eqData.dynamic && !eqData.bypass
+        : audioStatus !== "native_running" && audioStatus !== "loading"
+
+    onNativeAudioChanged: {
+        dspVisible = false;
+        audioStatus = "loading";
+        audioError = "";
+        eqData = { b1: 0, b2: 0, b3: 0, b4: 0, b5: 0, b6: 0, b7: 0, b8: 0, b9: 0, b10: 0, preset: "Flat", pending: false };
+        savedEqData = Object.assign({}, eqData);
+        if (eqProc && !eqProc.running) eqProc.running = true;
+    }
+
+    function nativeAction(action, data) {
+        if (!nativeAudio || nativeCommand.running) return;
+        if (action === "dsp" && !nativeReady) return;
+        let args = ["python3", Caching.qsDir + "/media/native_audio.py", action];
+        if (action === "apply") {
+            for (let i = 1; i <= 10; ++i) args.push(String(data["b" + i]));
+        } else if (action === "dsp") {
+            args.push(data.control, String(data.value));
+        }
+        nativeActionKind = action;
+        audioError = "";
+        lastEqUpdate = Date.now();
+        nativeCommand.command = args;
+        nativeCommand.running = true;
+    }
+
+    Process {
+        id: nativeCommand
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (!root.nativeAudio) return;
+                root.lastEqUpdate = Date.now();
+                try {
+                    let response = JSON.parse(text);
+                    root.audioStatus = response.status;
+                    if (response.status === "ready") {
+                        let draft = root.eqData;
+                        root.savedEqData = Object.assign({}, response);
+                        if (root.nativeActionKind === "dsp" && draft.pending) {
+                            root.eqData = Object.assign({}, response, { pending: true, preset: draft.preset });
+                            let merged = Object.assign({}, root.eqData);
+                            for (let i = 1; i <= 10; ++i) merged["b" + i] = draft["b" + i];
+                            root.eqData = merged;
+                        } else root.eqData = response;
+                        if (root.nativeActionKind === "apply") root.triggerEqLightning();
+                    } else root.audioError = response.status;
+                } catch (e) { root.audioError = "error"; }
+            }
+        }
+    }
+
     function restoreLastSavedEqualizer() {
         if (!root.savedEqData) return;
         var wasPending = root.eqData && root.eqData.pending;
@@ -410,7 +470,7 @@ Item {
         var restored = Object.assign({}, root.savedEqData);
         restored.pending = false;
         root.eqData = restored;
-        if (needsRestore) {
+        if (needsRestore && !root.nativeAudio && root.equalizerEditable) {
             root.lastEqUpdate = Date.now();
             if (root.savedEqData.preset && root.savedEqData.preset !== "Custom") {
                 root.execCmd(Caching.qsDir + `/media/equalizer.sh preset ${root.savedEqData.preset}`);
@@ -557,6 +617,7 @@ Item {
     }
 
     function applyPresetOptimistically(presetName) {
+        if (!root.equalizerEditable) return;
         var presets = {
             "Flat": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "Bass": [5, 7, 5, 2, 1, 0, 0, 0, 1, 2],
@@ -573,6 +634,12 @@ Item {
                 temp["b" + (i + 1)] = presets[presetName][i];
             }
             temp.preset = presetName;
+            if (root.nativeAudio) {
+                temp.pending = true;
+                root.eqData = temp;
+                root.nativeAction("apply", temp);
+                return;
+            }
             temp.pending = false;
             root.eqData = temp;
             root.savedEqData = Object.assign({}, temp);
@@ -597,16 +664,29 @@ Item {
     Process {
         id: eqProc
         running: true
-        command: ["bash", "-c", Caching.qsDir + "/media/equalizer.sh get"]
+        command: root.nativeAudio
+            ? ["python3", Caching.qsDir + "/media/native_audio.py", "get"]
+            : ["bash", Caching.qsDir + "/media/equalizer.sh", "get"]
         stdout: StdioCollector {
             onStreamFinished: {
                 if (this.text) {
-                    if (Date.now() - root.lastEqUpdate < 2000) return;
 
                     var outStr = this.text.trim();
                     if (outStr.length > 0) {
                         try {
                             var parsed = JSON.parse(outStr);
+                            if ((parsed.backend === "native") !== root.nativeAudio) return;
+                            if (root.nativeAudio) {
+                                if (nativeCommand.running || Date.now() - root.lastEqUpdate < 500) return;
+                                root.audioStatus = parsed.status;
+                                if (parsed.status !== "ready") return;
+                                root.savedEqData = Object.assign({}, parsed);
+                                if (!root.eqData.pending) root.eqData = parsed;
+                                else root.eqData = Object.assign({}, parsed, root.eqData, { dynamic: parsed.dynamic, dynamicSupported: parsed.dynamicSupported, bypass: parsed.bypass, balance: parsed.balance, mono: parsed.mono, swap: parsed.swap, dynamics: parsed.dynamics });
+                                return;
+                            }
+                            root.audioStatus = parsed.status || "ready";
+                            if (parsed.status === "native_running" || Date.now() - root.lastEqUpdate < 2000) return;
                             root.eqData = parsed;
                             if (!parsed.pending) {
                                 root.savedEqData = Object.assign({}, parsed);
@@ -1389,7 +1469,6 @@ Item {
 
                             IconButton {
                                 id: playPauseBtn
-                                iconOffsetY: -2
                                 Layout.preferredWidth: root.s(43)
                                 Layout.preferredHeight: root.s(43)
                                 cornerRadius: ThemeBackend.borderRadius
@@ -1472,6 +1551,19 @@ Item {
                             }
                         }
 
+                        ClickButton {
+                            visible: root.nativeAudio && bottomSectionSwitch.currentIndex === 0
+                            enabled: root.nativeReady || root.dspVisible
+                            Layout.preferredHeight: root.s(26)
+                            cornerRadius: ThemeBackend.borderRadius
+                            horizontalPadding: root.s(8)
+                            buttonText: root.dspVisible ? I18n.t("music.equalizer") : I18n.t("music.native_audio.dsp")
+                            textFontSize: root.s(11.5)
+                            accentColor: ThemeBackend.surface0
+                            textColor: ThemeBackend.text
+                            onClicked: root.dspVisible = !root.dspVisible
+                        }
+
                         Item { Layout.fillWidth: true }
 
                         ClickButton {
@@ -1486,6 +1578,7 @@ Item {
                                 if (bottomSectionSwitch.currentIndex === 1 && root.actionBtnMorph > 0.35) {
                                     return typeof I18n !== "undefined" ? I18n.t("music.select_local_file", "Select file") : "Select file";
                                 }
+                                if (root.nativeAudio && root.audioStatus === "offline") return I18n.t("music.native_audio.start");
                                 return root.eqData && root.eqData.pending ? I18n.t("music.eq.apply") : I18n.t("music.eq.saved");
                             }
                             textFontSize: root.s(11.5)
@@ -1502,7 +1595,7 @@ Item {
                                 }
                                 return root.eqData && root.eqData.pending ? (ThemeBackend.base || "#1e1e2e") : (ThemeBackend.text || "#cdd6f4");
                             }
-                            enabled: bottomSectionSwitch.currentIndex === 1 ? (root.hasTargetPlayer && !Lyrics.loading) : true
+                            enabled: bottomSectionSwitch.currentIndex === 1 ? (root.hasTargetPlayer && !Lyrics.loading) : (root.equalizerEditable || (root.nativeAudio && root.audioStatus === "offline" && !nativeCommand.running))
                             opacity: bottomSectionSwitch.currentIndex === 1 ? (root.hasTargetPlayer && !Lyrics.loading ? 1.0 : 0.45) : 1.0
                             Behavior on opacity { NumberAnimation { duration: 300 } }
                             Behavior on accentColor { ColorAnimation { duration: 320 } }
@@ -1511,6 +1604,9 @@ Item {
                                 if (bottomSectionSwitch.currentIndex === 1) {
                                     lyricsPickerPopup.targetScreen = (root.Window && root.Window.window) ? root.Window.window.screen : null;
                                     lyricsPickerPopup.openPicker();
+                                } else if (root.nativeAudio) {
+                                    if (root.audioStatus === "offline") root.nativeAction("start");
+                                    else if (root.equalizerEditable && root.eqData.pending) root.nativeAction("apply", root.eqData);
                                 } else if (root.eqData && root.eqData.pending) {
                                     var temp = Object.assign({}, root.eqData);
                                     temp.pending = false;
@@ -1526,7 +1622,7 @@ Item {
                         Item {
                             id: presetTextContainer
                             Layout.preferredHeight: root.s(26)
-                            Layout.preferredWidth: (presetLabelText.implicitWidth + root.s(12)) * Math.max(0.0, 1.0 - root.presetSlideProgress)
+                            Layout.preferredWidth: Math.min(root.s(132), presetLabelText.implicitWidth + root.s(12)) * Math.max(0.0, 1.0 - root.presetSlideProgress)
                             implicitWidth: Layout.preferredWidth
                             visible: root.presetSlideProgress < 0.99
                             opacity: Math.max(0.0, 1.0 - root.presetSlideProgress)
@@ -1534,9 +1630,19 @@ Item {
 
                             Text {
                                 id: presetLabelText
+                                width: Math.max(0, parent.width - root.s(12))
+                                elide: Text.ElideRight
                                 anchors.verticalCenter: parent.verticalCenter
                                 x: root.s(12) + (root.s(24) * root.presetSlideProgress)
-                                text: root.eqData && root.eqData.preset ? I18n.t("music.presets." + root.eqData.preset.toLowerCase()) : I18n.t("music.presets.flat")
+                                text: {
+                                    if (root.audioError !== "") return I18n.t("music.native_audio." + root.audioError);
+                                    if (root.audioStatus === "native_running") return I18n.t("music.native_audio.native_running");
+                                    if (root.nativeAudio) {
+                                        if (root.audioStatus !== "ready") return I18n.t("music.native_audio." + root.audioStatus);
+                                        if (root.eqData.dynamic || root.eqData.bypass) return I18n.t("music.native_audio.mode_blocked");
+                                    }
+                                    return root.eqData && root.eqData.preset ? I18n.t("music.presets." + root.eqData.preset.toLowerCase()) : I18n.t("music.presets.flat");
+                                }
                                 color: ThemeBackend.subtext0 || "#a6adc8"
                                 font.family: ThemeBackend.fontFamily
                                 font.pixelSize: root.s(13)
@@ -1564,6 +1670,7 @@ Item {
 
                             ColumnLayout {
                                 anchors.fill: parent
+                                visible: !root.dspVisible
                                 spacing: root.s(12)
 
                                 Item {
@@ -1629,6 +1736,7 @@ Item {
                                                     spacing: root.s(4)
                                                     Slider {
                                                         id: eqSlider
+                                                        enabled: root.equalizerEditable
                                                         Layout.fillHeight: true
                                                         Layout.alignment: Qt.AlignHCenter
                                                         orientation: Qt.Vertical
@@ -1657,7 +1765,7 @@ Item {
                                                         }
 
                                                         onPressedChanged: {
-                                                            if (!pressed) {
+                                                            if (!pressed && root.equalizerEditable) {
                                                                 var temp = Object.assign({}, root.eqData);
                                                                 temp["b" + modelData.idx] = Math.round(value);
                                                                 temp.preset = "Custom";
@@ -1666,7 +1774,7 @@ Item {
                                                                 
                                                                 root.lastEqUpdate = Date.now();
                                                                 
-                                                                root.execCmd(Caching.qsDir + `/media/equalizer.sh set_band ${modelData.idx} ${Math.round(value)}`);
+                                                                if (!root.nativeAudio) root.execCmd(Caching.qsDir + `/media/equalizer.sh set_band ${modelData.idx} ${Math.round(value)}`);
                                                             }
                                                         }
 
@@ -1993,6 +2101,15 @@ Item {
                                             delegate: PresetButton { name: modelData }
                                         }
                                     }
+                                }
+                            }
+                            NativeAudioControls {
+                                anchors.fill: parent
+                                visible: root.nativeAudio && root.dspVisible
+                                audioState: root.eqData
+                                available: root.nativeReady && !nativeCommand.running
+                                onControlRequested: function(control, value) {
+                                    root.nativeAction("dsp", { control: control, value: value });
                                 }
                             }
                         }

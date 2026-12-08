@@ -1,0 +1,14 @@
+{
+  "name": "WezTerm",
+  "category": "terminals",
+  "binaries": [
+    "wezterm"
+  ],
+  "output": "wezterm.toml",
+  "comment": "#",
+  "manual": "Install the theme file in wezterm/colors/serpantinum.toml; set config.color_scheme = \"Serpantinum\".",
+  "install": {
+    "root": "config",
+    "file": "wezterm/colors/serpantinum.toml"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "Glow",
+  "category": "tools",
+  "binaries": [
+    "glow"
+  ],
+  "output": "glow.json",
+  "comment": "",
+  "manual": "Install the link or run glow -s {path}.",
+  "install": {
+    "root": "config",
+    "file": "glow/serpantinum.json"
+  },
+  "format": "json"
+}

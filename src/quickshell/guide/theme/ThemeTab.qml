@@ -342,10 +342,11 @@ Item {
     onVisibleChanged: {
         if (visible) {
             activateTab();
-            Qt.callLater(function() { themesGrid.forceLayout(); });
         } else {
+            themeTabRoot.showAppThemes = false;
             if (fontDropdown.isOpen) fontDropdown.closePopup();
             if (wpDirDropdown.isOpen) wpDirDropdown.closePopup();
+            if (wpStyleDropdown.isOpen) wpStyleDropdown.closePopup();
             themeEditorPopup.close();
         }
     }
@@ -434,6 +435,26 @@ Item {
 
     Component.onCompleted: {
         activateTab();
+        if (rootObj && typeof rootObj.registerSearchItem === "function") rootObj.registerSearchItem({
+            id: "app_theming", tab: "theme", title: I18n.t("guide.theme.apps.title"),
+            desc: I18n.t("guide.theme.apps.description"), icon: "󰏗",
+            keywords: "app theming apps kitty foot fuzzel gtk colors palette templates",
+            target: appThemesButton,
+            onSelected: function() { themeTabRoot.showAppThemes = true; }
+        });
+    }
+    Component.onDestruction: {
+        if (rootObj && typeof rootObj.unregisterSearchItem === "function") rootObj.unregisterSearchItem("app_theming");
+    }
+    Connections {
+        target: themeTabRoot.rootObj
+        function onSearchActiveChanged() {
+            if (themeTabRoot.rootObj.searchActive && themeTabRoot.visible) themeTabRoot.showAppThemes = false;
+        }
+        function onHighlightTokenChanged() {
+            if (themeTabRoot.visible && themeTabRoot.rootObj.highlightedSettingId !== "app_theming")
+                themeTabRoot.showAppThemes = false;
+        }
     }
 
     function saveCustomTheme(themeObj) {
@@ -882,9 +903,57 @@ Item {
         }
     }
 
+    property bool showAppThemes: false
+
+    RowLayout {
+        id: themeNavigation
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.margins: rootObj.s(8)
+        spacing: rootObj.s(8)
+        ClickButton {
+            Layout.fillWidth: true
+            Layout.preferredHeight: rootObj.s(34)
+            buttonText: I18n.t("guide.theme.apps.appearance")
+            buttonIcon: "󰏘"
+            accentColor: !themeTabRoot.showAppThemes ? ThemeBackend.mauve : ThemeBackend.surface0
+            textColor: !themeTabRoot.showAppThemes ? ThemeBackend.crust : ThemeBackend.text
+            cornerRadius: ThemeBackend.borderRadius
+            onClicked: themeTabRoot.showAppThemes = false
+        }
+        ClickButton {
+            id: appThemesButton
+            function triggerHighlightAnimation() { themeTabRoot.showAppThemes = true; }
+            Layout.fillWidth: true
+            Layout.preferredHeight: rootObj.s(34)
+            buttonText: I18n.t("guide.theme.apps.title")
+            buttonIcon: "󰏗"
+            accentColor: themeTabRoot.showAppThemes ? ThemeBackend.mauve : ThemeBackend.surface0
+            textColor: themeTabRoot.showAppThemes ? ThemeBackend.crust : ThemeBackend.text
+            cornerRadius: ThemeBackend.borderRadius
+            onClicked: themeTabRoot.showAppThemes = true
+        }
+    }
+
+    Loader {
+        anchors.top: themeNavigation.bottom
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.topMargin: rootObj.s(8)
+        active: themeTabRoot.showAppThemes && themeTabRoot.visible
+        visible: active
+        sourceComponent: ThemeAppsTab { rootObj: themeTabRoot.rootObj }
+    }
+
     Flickable {
-        anchors.fill: parent
-        anchors.topMargin: rootObj.s(4)
+        anchors.top: themeNavigation.bottom
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        visible: !themeTabRoot.showAppThemes
+        anchors.topMargin: rootObj.s(8)
         anchors.leftMargin: rootObj.s(8)
         anchors.rightMargin: rootObj.s(8)
         anchors.bottomMargin: rootObj.s(4)
@@ -1261,6 +1330,109 @@ Item {
                         wallpaperDirScanner.running = false;
                         wallpaperDirScanner.running = true;
                     }
+                }
+            }
+
+            SettingsRow {
+                rootObj: themeTabRoot.rootObj
+                settingId: "wallpaper_picker_style"
+                icon: "󰸉"
+                title: I18n.t("guide.theme.wallpaper.picker_title", "Wallpaper picker layout")
+                description: I18n.t("guide.theme.wallpaper.picker_desc", "Choose the layout for the next time the wallpaper picker opens")
+                searchKeywords: "wallpaper picker style classic grid gallery layout"
+
+                Dropdown {
+                    id: wpStyleDropdown
+                    Layout.preferredWidth: rootObj.s(180)
+                    Layout.preferredHeight: rootObj.s(32)
+                    Layout.alignment: Qt.AlignVCenter
+                    readonly property var styleIds: ["classic", "grid", "gallery"]
+                    options: [I18n.t("guide.theme.wallpaper.picker_classic", "Classic"), I18n.t("guide.theme.wallpaper.picker_grid", "Grid"), I18n.t("guide.theme.wallpaper.picker_gallery", "Gallery")]
+                    currentIndex: Math.max(0, styleIds.indexOf(Config.getSetting("wallpaperPicker.style", "classic")))
+                    fuzzySearch: false
+                    fontFamily: ThemeBackend.fontFamily
+                    accentColor: ThemeBackend.mauve
+                    baseColor: ThemeBackend.surface0
+                    hoverColor: ThemeBackend.surface1
+                    dropdownColor: ThemeBackend.surface0
+                    borderColor: Qt.alpha(ThemeBackend.surface2, 0.6)
+                    textColor: ThemeBackend.text
+                    activeTextColor: ThemeBackend.crust
+                    cornerRadius: ThemeBackend.borderRadius
+                    fontPixelSize: rootObj.s(11)
+                    onSelected: function(index, value) {
+                        if (index >= 0 && index < styleIds.length) Config.setSetting("wallpaperPicker.style", styleIds[index]);
+                    }
+                }
+            }
+
+            SettingsRow {
+                rootObj: themeTabRoot.rootObj
+                settingId: "wallpaper_carousel"
+                icon: "󰒝"
+                title: I18n.t("guide.theme.wallpaper.carousel_title")
+                description: I18n.t("guide.theme.wallpaper.carousel_desc")
+                searchKeywords: "wallpaper carousel slideshow rotation automatic"
+
+                Toggle {
+                    checked: Config.getSetting("wallpaperCarousel.enabled", false) === true
+                    accentColor: ThemeBackend.mauve
+                    baseColor: ThemeBackend.surface1
+                    handleColor: ThemeBackend.crust
+                    handleOffColor: ThemeBackend.text
+                    onToggled: function(c) { Config.setSetting("wallpaperCarousel.enabled", c); }
+                }
+            }
+
+            SettingsRow {
+                rootObj: themeTabRoot.rootObj
+                settingId: "wallpaper_carousel_interval"
+                icon: "󰔚"
+                title: I18n.t("guide.theme.wallpaper.carousel_interval")
+                description: I18n.t("guide.theme.wallpaper.carousel_interval_desc")
+                searchKeywords: "wallpaper carousel interval seconds timer"
+
+                NumberSelector {
+                    implicitWidth: rootObj.s(150)
+                    implicitHeight: rootObj.s(32)
+                    from: 10
+                    to: 604800
+                    stepSize: 10
+                    decimals: 0
+                    suffix: "s"
+                    value: {
+                        let n = Config.getSetting("wallpaperCarousel.interval", 1800);
+                        return typeof n === "number" && Number.isFinite(n) ? Math.max(10, Math.min(604800, Math.round(n))) : 1800;
+                    }
+                    baseColor: ThemeBackend.surface0
+                    accentColor: ThemeBackend.mauve
+                    buttonColor: ThemeBackend.surface1
+                    buttonTextColor: ThemeBackend.text
+                    textColor: ThemeBackend.text
+                    subTextColor: ThemeBackend.subtext0
+                    borderColor: Qt.alpha(ThemeBackend.surface2, 0.6)
+                    cornerRadius: ThemeBackend.borderRadius
+                    fontFamily: ThemeBackend.fontFamily
+                    fontPixelSize: rootObj.s(11)
+                    onTriggered: Config.setSetting("wallpaperCarousel.interval", Math.round(value))
+                }
+            }
+
+            SettingsRow {
+                rootObj: themeTabRoot.rootObj
+                settingId: "wallpaper_carousel_videos"
+                icon: "󰕧"
+                title: I18n.t("guide.theme.wallpaper.carousel_videos")
+                description: I18n.t("guide.theme.wallpaper.carousel_videos_desc")
+                searchKeywords: "wallpaper carousel video animated"
+
+                Toggle {
+                    checked: Config.getSetting("wallpaperCarousel.includeVideos", false) === true
+                    accentColor: ThemeBackend.mauve
+                    baseColor: ThemeBackend.surface1
+                    handleColor: ThemeBackend.crust
+                    handleOffColor: ThemeBackend.text
+                    onToggled: function(c) { Config.setSetting("wallpaperCarousel.includeVideos", c); }
                 }
             }
 

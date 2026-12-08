@@ -1,0 +1,14 @@
+{
+  "name": "aerc",
+  "category": "apps",
+  "binaries": [
+    "aerc"
+  ],
+  "output": "aerc.styleset",
+  "comment": "#",
+  "manual": "Install the styleset link, then set styleset-name=serpantinum under [ui] in aerc.conf.",
+  "install": {
+    "root": "config",
+    "file": "aerc/stylesets/serpantinum"
+  }
+}

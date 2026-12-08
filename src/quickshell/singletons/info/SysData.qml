@@ -2,7 +2,9 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.UPower
 import "../../"
+import "SysDataModel.js" as Model
 
 Item {
     id: root
@@ -18,98 +20,62 @@ Item {
     property real diskTotalGb: 0.0
 
     property int subscribers: 0
-    property bool isScanningNet: false
+    readonly property bool wanted: subscribers > 0 || prewarmTimer.running
+    readonly property bool onBattery: UPower.displayDevice.ready && UPower.displayDevice.state === UPowerDeviceState.Discharging
+    readonly property int streamInterval: onBattery ? 4 : 2
 
-    function subscribe() {
-        subscribers++;
-        if (subscribers === 1) {
-            fetchTimer.restart();
-            fetchProc.running = true;
-        }
-    }
-
-    function unsubscribe() {
-        subscribers = Math.max(0, subscribers - 1);
-        if (subscribers === 0) {
-            fetchTimer.stop();
-            fetchProc.running = false;
-        }
-    }
+    function subscribe() { root.subscribers++; }
+    function unsubscribe() { root.subscribers = Math.max(0, root.subscribers - 1); }
 
     function prewarm() {
-        if (!fetchProc.running) {
-            fetchProc.running = true;
+        if (root.subscribers === 0) prewarmTimer.restart();
+    }
+
+    function formatBytes(bytes) { return Model.formatBytes(bytes); }
+
+    function applyUsage(line) {
+        const sample = Model.decode(line);
+        if (!sample) return;
+        for (const field of Object.keys(sample)) root[field] = sample[field];
+    }
+
+    onWantedChanged: {
+        if (!wanted) {
+            restartTimer.stop();
+            streamProc.running = false;
+        } else if (!streamProc.running) {
+            streamProc.running = true;
         }
     }
 
-    function scanNetwork() {
-        if (isScanningNet) return;
-        isScanningNet = true;
-        netScanProc.running = false;
-        netScanProc.running = true;
+    onStreamIntervalChanged: {
+        if (root.wanted && streamProc.running) {
+            streamProc.running = false;
+            restartTimer.restart();
+        }
     }
 
     Timer {
-        id: fetchTimer
-        interval: 2000
-        repeat: true
-        running: false
-        onTriggered: {
-            fetchProc.running = false;
-            fetchProc.running = true;
-        }
+        id: prewarmTimer
+        interval: 5000
+        repeat: false
+    }
+
+    Timer {
+        id: restartTimer
+        interval: 1000
+        repeat: false
+        onTriggered: if (root.wanted && !streamProc.running) streamProc.running = true
     }
 
     Process {
-        id: fetchProc
+        id: streamProc
         running: false
-        command: ["bash", "-c", "export QS_CACHE_SYSDATA='" + Caching.getCacheDir("sysdata") + "'; export QS_SCAN_NET=0; bash '" + Caching.qsDir + "/watchers/sys_fetcher.sh'"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let text = this.text ? this.text.trim() : "";
-                if (!text) return;
-
-                let p = text.split("|");
-                if (p.length >= 4) {
-                    root.cpu = parseInt(p[0]);
-                    root.ramPercent = parseInt(p[1]);
-                    root.ramGb = parseFloat(p[2]);
-                    root.temp = parseInt(p[3]);
-                }
-                if (p.length >= 9) {
-                    root.diskPercent = parseInt(p[6]);
-                    root.diskGb = parseFloat(p[7]);
-                    root.diskTotalGb = parseFloat(p[8]);
-                }
-            }
+        command: ["bash", Caching.qsDir + "/watchers/sys_fetcher.sh", "--stream", String(root.streamInterval)]
+        stdout: SplitParser {
+            splitMarker: "\n"
+            onRead: data => { if (root.wanted) root.applyUsage(data); }
         }
-    }
-
-    Process {
-        id: netScanProc
-        running: false
-        command: ["bash", "-c", "export QS_CACHE_SYSDATA='" + Caching.getCacheDir("sysdata") + "'; export QS_SCAN_NET=1; bash '" + Caching.qsDir + "/watchers/sys_fetcher.sh'"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let text = this.text ? this.text.trim() : "";
-                if (text) {
-                    let p = text.split("|");
-                    if (p.length >= 6) {
-                        root.cpu = parseInt(p[0]);
-                        root.ramPercent = parseInt(p[1]);
-                        root.ramGb = parseFloat(p[2]);
-                        root.temp = parseInt(p[3]);
-                        root.netRx = parseFloat(p[4]);
-                        root.netTx = parseFloat(p[5]);
-                    }
-                    if (p.length >= 9) {
-                        root.diskPercent = parseInt(p[6]);
-                        root.diskGb = parseFloat(p[7]);
-                        root.diskTotalGb = parseFloat(p[8]);
-                    }
-                }
-                root.isScanningNet = false;
-            }
-        }
+        onExited: if (root.wanted) restartTimer.restart()
     }
 }

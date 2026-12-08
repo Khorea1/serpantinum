@@ -1,0 +1,10 @@
+{
+  "name": "Starship",
+  "category": "tools",
+  "binaries": [
+    "starship"
+  ],
+  "output": "starship.toml",
+  "comment": "#",
+  "manual": "Merge [palettes.serpantinum] into starship.toml; set palette = \"serpantinum\" and use the named colors."
+}

@@ -44,7 +44,7 @@ Item {
     property color subtle: "#181825"
     property color highlight: "#f9e2af"
 
-    property string configPath: Quickshell.env("QS_COLORS_JSON") ?? "~/.local/state/serpantinum/qs_colors.json"
+    property string configPath: Quickshell.env("QS_COLORS_JSON") || (Caching.stateDir + "/qs_colors.json")
     property string matugenConfigPath: (typeof Caching !== "undefined" && Caching.stateDir ? Caching.stateDir : ((Quickshell.env("HOME") ?? "") + "/.local/state/serpantinum")) + "/qs_matugen_colors.json"
 
     property bool _readInProgress: false
@@ -89,11 +89,8 @@ Item {
     function updateActiveFontLoader() {
         if (!root.fontFamily || root.fontFamily === "") return;
         let key = root.fontFamily.toLowerCase();
-        let path = root.availableFontPaths ? root.availableFontPaths[key] : "";
-
-        if (path && root.activeFontPath !== path) {
-            root.activeFontPath = path;
-        }
+        let path = (root.availableFontPaths && root.availableFontPaths[key]) || "";
+        if (root.activeFontPath !== path) root.activeFontPath = path;
     }
 
     FontLoader {

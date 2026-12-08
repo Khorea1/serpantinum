@@ -1,0 +1,11 @@
+{
+  "name": "Claude Code",
+  "category": "tools",
+  "binaries": [
+    "claude"
+  ],
+  "output": "claude-code.json",
+  "comment": "",
+  "manual": "Link {path} to ~/.claude/themes/serpantinum.json, then select it using /theme in supported versions.",
+  "format": "json"
+}

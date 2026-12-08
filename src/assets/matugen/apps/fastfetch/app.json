@@ -1,0 +1,14 @@
+{
+  "name": "Fastfetch",
+  "category": "tools",
+  "binaries": [
+    "fastfetch"
+  ],
+  "output": "fastfetch.jsonc",
+  "comment": "//",
+  "manual": "Install the link, then run fastfetch -c serpantinum (or fastfetch -c {path}).",
+  "install": {
+    "root": "config",
+    "file": "fastfetch/serpantinum.jsonc"
+  }
+}

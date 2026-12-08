@@ -45,6 +45,16 @@
       "bar_side_modules": "Módulos laterais"
     },
     "launcher": {
+      "grid": {
+        "title": "Grade de aplicativos",
+        "desc": "Exibir aplicativos em uma grade de ícones em vez de uma lista",
+        "columns": "Colunas da grade",
+        "columns_desc": "Número máximo de colunas; janelas estreitas usam menos",
+        "rows": "Linhas da grade",
+        "rows_desc": "Número máximo de linhas visíveis",
+        "names": "Exibir nomes dos aplicativos",
+        "names_desc": "Exibir rótulos abaixo dos ícones na grade"
+      },
       "position": {
         "title": "Posição na tela",
         "desc": "Selecione a borda onde o lançador se fixa",
@@ -73,6 +83,16 @@
       "test": "Abrir lançador"
     },
     "notifications": {
+      "styles": {
+        "default": "Estilo das notificações comuns",
+        "screenshot": "Estilo das capturas de tela",
+        "weather": "Estilo das notificações de clima",
+        "update": "Estilo das notificações de atualização",
+        "desc": "Escolha a aparência dos popups e do histórico",
+        "classic": "Clássico",
+        "material": "Material",
+        "christmas": "Natalino"
+      },
       "dnd": {
         "title": "Não perturbe",
         "desc": "Silencia popups, exceto alertas críticos"
@@ -193,6 +213,14 @@
         "select": "Selecionar",
         "select_image_path": "Selecionar caminho da imagem..."
       },
+      "nativevisualizer": {
+        "title": "Visualizador de espectro nativo",
+        "desc": "Usa serpantinum-audio para o espectro; retorna ao Cava se o processo encerrar. Entra em vigor no próximo ciclo de reprodução."
+      },
+      "nativeaudio": {
+        "title": "Processador de áudio nativo",
+        "desc": "Usa serpantinum-audio no equalizador. Pare o EasyEffects primeiro; inicie o motor no painel de música."
+      },
       "mutesfx": {
         "title": "Silenciar efeitos",
         "desc": "Desativa os efeitos sonoros da interface"
@@ -202,6 +230,14 @@
         "desc": "Não afeta as saídas de áudio do sistema"
       },
       "quickactions": {
+        "notes": {
+          "title": "Ações rápidas: Notas",
+          "desc": "Mostra o editor local de notas"
+        },
+        "calculator": {
+          "title": "Ações rápidas: Calculadora",
+          "desc": "Mostra a calculadora científica"
+        },
         "title": "Ações rápidas",
         "desc": "Ativa o overlay flutuante de ações rápidas",
         "snake": {
@@ -294,10 +330,14 @@
         "actions": "Ações",
         "workspaces": {
           "style": {
+            "morph": "Indicadores geométricos com transições",
+            "trace": "Nós conectados com pulso animado",
             "name": {
               "pills": "Pílulas",
               "numbers": "Números",
-              "pacman": "Pacman"
+              "pacman": "Pacman",
+              "morph": "Morph",
+              "trace": "Trace"
             }
           },
           "name": "Espaços de trabalho"
@@ -314,10 +354,12 @@
         "timedate": {
           "name": "Hora e data",
           "style": {
+            "pill": "Cápsula arredondada com cor de destaque",
             "name": {
               "classic": "Clássico",
               "material": "Material",
-              "badge": "Matriz de pontos"
+              "badge": "Matriz de pontos",
+              "pill": "Cápsula"
             }
           }
         },
@@ -466,6 +508,72 @@
       }
     },
     "theme": {
+      "apps": {
+        "title": "Temas de aplicativos",
+        "appearance": "Aparência",
+        "description": "Gere temas de aplicativos a partir da paleta atual da shell. Escolha cada aplicativo e preserve seus dotfiles.",
+        "refresh": "Atualizar",
+        "generate": "Regenerar",
+        "open_output": "Abrir temas",
+        "working": "Processando…",
+        "opt_in": "Desativado por padrão. A inclusão na configuração exige confirmação.",
+        "search": "Buscar aplicativos…",
+        "installed": "Só instalados",
+        "all": "Todos",
+        "empty": "Nenhum aplicativo correspondente. Selecione Todos para navegar pelo catálogo.",
+        "not_detected": "Não detectado",
+        "enabled": "Ativado",
+        "disabled": "Desativado",
+        "enable": "Ativar",
+        "disable": "Desativar",
+        "details": "Detalhes",
+        "copy": "Copiar instruções",
+        "open_theme": "Abrir tema",
+        "customize": "Personalizar template",
+        "reset": "Restaurar template",
+        "link": "Adicionar include",
+        "unlink": "Remover include",
+        "linked": "Include gerenciado instalado. Diretivas de cor existentes ainda podem ter prioridade.",
+        "manual": "Integração manual; a configuração do aplicativo não é editada automaticamente.",
+        "confirm_reset": "Restaurar o template integrado? Sua personalização será salva em backup.",
+        "confirm_config": "Confirme a alteração explícita do include gerenciado em:",
+        "cancel": "Cancelar",
+        "confirm": "Confirmar",
+        "failed": "Falha na operação de tema de aplicativo.",
+        "custom_path": "Template personalizado",
+        "open_templates": "Abrir templates",
+        "modified": "O include gerenciado foi editado. Resolva-o manualmente antes de removê-lo.",
+        "unavailable": "Include automático indisponível para esta configuração. Use as instruções acima.",
+        "install_file": "Instalar link do tema",
+        "uninstall_file": "Remover link do tema",
+        "file_linked": "Arquivo de tema vinculado. Selecione o tema no aplicativo; as atualizações seguem o arquivo gerado.",
+        "file_modified": "O link gerenciado foi alterado. Resolva manualmente.",
+        "file_available": "Instale um link de tema dinâmico sem alterar a configuração do aplicativo.",
+        "file_unavailable": "Destino ocupado ou gerenciado externamente. Use a integração manual.",
+        "confirm_file": "Confirme a alteração do link de tema em:",
+        "link_json": "Gerenciar cores do editor",
+        "unlink_json": "Restaurar cores do editor",
+        "json_linked": "As duas configurações de cores seguem a paleta. As demais são preservadas.",
+        "json_modified": "As configurações gerenciadas foram alteradas ou ficaram inacessíveis. Resolva manualmente antes de remover.",
+        "json_available": "Substitua explicitamente os dois objetos de personalização de cores, preservando os valores originais para restauração.",
+        "json_unavailable": "Exige um único arquivo JSON estrito nativo, existente, gravável e sem links simbólicos. JSONC, múltiplos editores e Flatpak exigem integração manual.",
+        "reload_kitty": "Recarregar cores do Kitty",
+        "gtk_path": "Diretório absoluto de configuração GTK 3 ou GTK 4",
+        "link_gtk": "Vincular cores GTK",
+        "unlink_gtk": "Remover cores GTK",
+        "gtk_linked": "Cores GTK vinculadas. Reinicie os aplicativos se necessário.",
+        "gtk_available": "Escolha o diretório gtk-3.0 ou gtk-4.0 existente em XDG_CONFIG_HOME.",
+        "confirm_gtk": "Confirme a inclusão ou remoção de um import marcado em gtk.css. As demais configurações GTK são preservadas:",
+        "reload_bat": "Reconstruir cache do Bat",
+        "profile_path": "Caminho absoluto do perfil ou vault",
+        "link_profile": "Vincular tema ao perfil",
+        "unlink_profile": "Remover tema do perfil",
+        "profile_available": "Escolha um perfil existente (about:profiles) ou vault do Obsidian. Nenhum perfil é selecionado automaticamente.",
+        "profile_linked": "Tema vinculado. Ative manualmente as folhas de estilo do navegador ou o snippet do Obsidian.",
+        "profile_modified": "Arquivos gerenciados do perfil foram alterados ou ficaram inacessíveis. Resolva manualmente antes de remover.",
+        "confirm_profile": "Confirme a vinculação ou remoção do tema neste perfil ou vault. No navegador, apenas um import marcado é adicionado ou removido de userChrome.css. Outras configurações não são alteradas:",
+        "confirm_json": "Confirme a substituição ou restauração de workbench.colorCustomizations e editor.tokenColorCustomizations. As demais opções são preservadas; a formatação JSON pode mudar. Os valores originais são salvos no estado. Arquivo:"
+      },
       "font": {
         "title": "Fonte",
         "desc": "Escolha a padrão usada pelo serpantinum",
@@ -485,6 +593,17 @@
         "title": "Pasta de papéis de parede",
         "desc": "Pasta onde buscar papéis de parede",
         "select_dir": "Selecionar pasta...",
+        "carousel_title": "Carrossel de papéis de parede",
+        "carousel_desc": "Altera automaticamente os papéis de parede locais de cada monitor",
+        "carousel_interval": "Intervalo do carrossel",
+        "carousel_interval_desc": "Segundos entre mudanças (10 a 604800; padrão 1800)",
+        "carousel_videos": "Incluir vídeos",
+        "carousel_videos_desc": "Permite papéis de parede em vídeo na rotação automática",
+        "picker_title": "Layout do seletor de papéis de parede",
+        "picker_desc": "Escolha o layout para a próxima abertura do seletor",
+        "picker_classic": "Clássico",
+        "picker_grid": "Grade",
+        "picker_gallery": "Galeria",
         "select_wallpaper": "Selecionar papel de parede",
         "no_wallpaper_selected": "Nenhum papel de parede selecionado",
         "select": "Papel de parede"
@@ -492,6 +611,7 @@
     },
     "file_picker": {
       "title": "Escolha uma imagem",
+      "video_title": "Escolha um vídeo",
       "input_placeholder": "Pesquisar...",
       "not_found": "Nenhum arquivo encontrado",
       "no_file_selected": "Nenhum arquivo selecionado",
@@ -500,6 +620,7 @@
         "home": "Início",
         "downloads": "Downloads",
         "pictures": "Imagens",
+        "videos": "Vídeos",
         "music": "Música",
         "documents": "Documentos"
       }
@@ -522,6 +643,7 @@
       }
     },
     "theme_editor": {
+      "edit_title": "Editar tema de cor",
       "title": "Novo tema de cor",
       "name_placeholder": "Nome do tema...",
       "preview": "Prévia",
@@ -831,6 +953,28 @@
     "via_source": "Via {source}",
     "offline": "Offline",
     "equalizer": "Equalizador",
+    "native_audio": {
+      "start": "Iniciar",
+      "loading": "Carregando",
+      "offline": "Motor parado",
+      "missing": "Motor ausente",
+      "conflict": "EasyEffects ativo",
+      "native_running": "Motor nativo ativo",
+      "error": "Erro no motor",
+      "mode_blocked": "EQ dinâmico / bypass",
+      "dsp": "DSP",
+      "dynamic": "EQ dinâmico",
+      "bypass": "Bypass",
+      "mono": "Mono",
+      "swap": "Inverter canais",
+      "balance": "Balanço",
+      "dynamics": "Dinâmica",
+      "off": "Desativado",
+      "balanced": "Equilibrado",
+      "night": "Noturno",
+      "unsupported": "Não suportado pelo motor",
+      "dsp_hint": "Os efeitos são aplicados imediatamente. O EQ dinâmico e o bypass desabilitam o EQ manual até serem desligados."
+    },
     "eq": {
       "apply": "Aplicar",
       "saved": "Salvo"
@@ -897,6 +1041,38 @@
     }
   },
   "quickactions": {
+    "notes": {
+      "new": "Nova",
+      "back": "Voltar",
+      "discard": "Descartar rascunho?",
+      "loading": "Carregando notas…",
+      "saving": "Salvando…",
+      "load_error": "Não foi possível ler as notas. O arquivo existente não foi alterado.",
+      "save_error": "Não foi possível salvar. O rascunho permanece aberto.",
+      "conflict": "Esta nota mudou em outra tela. Copie o rascunho antes de reabri-la.",
+      "search": "Pesquisar notas",
+      "untitled": "Sem título",
+      "title": "Título",
+      "content": "Escreva uma nota…",
+      "edit": "Editar",
+      "preview": "Prévia",
+      "delete": "Excluir",
+      "confirm_delete": "Confirmar exclusão",
+      "save": "Salvar",
+      "too_long": "A nota excede 100.000 caracteres."
+    },
+    "calculator": {
+      "copy": "Copiar",
+      "error": {
+        "syntax": "Expressão inválida",
+        "domain": "Fora do domínio ou indefinido",
+        "div0": "Divisão por zero"
+      }
+    },
+    "tabs": {
+      "notes": "Notas",
+      "calculator": "Calculadora"
+    },
     "systemusage": {
       "cpu": "CPU",
       "ram": "RAM",
@@ -946,7 +1122,13 @@
     "no_microphones": "Sem microfones (instale o pulseaudio)",
     "qr_timeout": "Leitura esgotou o tempo ou falhou.",
     "qr_not_found": "Nenhum QR code encontrado.",
+    "ocr_action": "Reconhecer texto (O)",
     "notifications": {
+      "ocr_conflict": "OCR não pode ser combinado com edição, gravação, leitura de QR ou opções de entrega de imagem.",
+      "ocr_copied_title": "Texto reconhecido e copiado",
+      "ocr_empty_title": "Nenhum texto reconhecido",
+      "ocr_failed_body": "Falha no reconhecimento de texto. Verifique o Tesseract e os modelos de idioma instalados.",
+      "ocr_clipboard_error": "Não foi possível copiar o texto reconhecido.",
       "screenshot_app_name": "Captura de tela",
       "recorder_app_name": "Gravador de tela",
       "system_app_name": "Sistema de captura",
@@ -1017,6 +1199,9 @@
     }
   },
   "wallpaper": {
+    "picker": {
+      "apply": "Aplicar papel de parede"
+    },
     "notifications": {
       "downloading": "Baixando papel de parede...",
       "type_to_search": "Digite algo para pesquisar...",
@@ -1130,6 +1315,7 @@
       "music": "Música",
       "weather": "Clima",
       "image": "Imagem",
+      "video": "Vídeo",
       "visualizer": "Visualizador",
       "user": "Usuário",
       "usage": "Uso",
@@ -1182,7 +1368,8 @@
     },
     "settings": {
       "lyricsLines": "Linhas",
-      "lyricsAlignment": "Alinhamento"
+      "lyricsAlignment": "Alinhamento",
+      "muted": "Silenciado"
     },
     "align": {
       "left": "Esquerda",

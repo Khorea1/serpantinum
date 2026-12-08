@@ -35,9 +35,16 @@ This fork builds on the original [Serpantinum](https://github.com/ilyamiro/serpa
 | Quickactions: IPC | No monitor-targeted Quickactions IPC commands. | Adds explicit monitor or `cursor` selection for panel visibility, tabs, expansion and movement, with user-configured shortcuts. [Setup](#optional-quickactions-ipc-shortcuts). |
 | Notifications | Already includes notifications and a Notification Center. | Extends the existing center with text, app, and date filters; grouped history; unread tracking; bulk, per-item, and group dismissal; and timed Do Not Disturb snoozes. See [NotificationCenter.qml](src/quickshell/notifications/NotificationCenter.qml). |
 | Fonts | Discovers bundled fonts and files in Serpantinum's user-state directory. | Adds system fonts through Fontconfig alongside fonts in the user-state directory; selected font files are still loaded by the shell. See [ThemeBackend.qml](src/quickshell/singletons/theme/ThemeBackend.qml). |
-| Wallpapers | Uses the QML wallpaper surface. | Adds optional `wallpaperBackend = "awww"` for static images. QML remains the default backend and continues to handle video wallpapers. See [Wallpaper.qml](src/quickshell/singletons/theme/Wallpaper.qml). |
+| Matugen | Bundled templates manage several application configs. | Uses `$XDG_CONFIG_HOME/matugen` (default `~/.config/matugen`) when present. Without an external config, only the shell palette is generated; no application config is installed or overwritten by the fallback. |
+| Wallpapers | Uses the QML wallpaper surface. | Adds optional `wallpaperBackend = "awww"` for static images. QML remains the default backend, handles videos, and serves as the fallback when the external command fails. Wallpaper requests and cache updates are serialized; the shell does not start or stop the external daemon. See [Wallpaper.qml](src/quickshell/singletons/theme/Wallpaper.qml). |
 | Bar and widgets | Includes workspace indicators and a media widget. | Refines workspace and widget transitions, uses square workspace indicators, and collapses the media widget when there is no active media. The focused-window widget displays the current window title only, hides when the desktop is focused or the title is empty, and updates on Hyprland window-title changes. See [CurrentFocus.qml](src/quickshell/singletons/system/CurrentFocus.qml) and [current_focus.sh](src/scripts/current_focus.sh). |
 | Multi-monitor behavior | Popup screen selection uses the compositor-specific path. | Adds a Wayland active-toplevel screen fallback for launcher, symbols, clipboard, and window picker, with the first available screen as a final fallback. |
+
+The wallpaper picker offers Classic, Grid and Gallery layouts under Settings → Theme. Set `wallpaperPicker.style` to `classic`, `grid` or `gallery` (also available in the Nix module). Grid and Gallery share the original filters, online search and monitor selection. Click to select; double-click, Enter or Apply wallpaper applies the selection. Gallery supports muted video previews; Grid shows video posters. The classic layout remains the default.
+
+The **Wallpaper carousel** in Settings → Theme is opt-in. It scans the selected local wallpaper directory (not subdirectories) and rotates independently on each connected output. Set `wallpaperCarousel.enabled = true`, `wallpaperCarousel.interval = 1800` (seconds, 10–604800), and optionally `wallpaperCarousel.includeVideos = true`. The same options are available in Nix. Each monitor avoids repeating images until its current cycle is exhausted. Manual changes reset that monitor's timer; disabling the carousel stops future rotations. History and deadlines are session-local. The existing wallpaper queue, Matugen integration and QML/awww backend selection are reused; performance mode disables the carousel together with the wallpaper engine.
+
+The notification settings offer **Classic, Material and Christmas** card appearances for standard, screenshot, weather and update notifications. Use `notifications.defaultStyle`, `notifications.screenshotStyle`, `notifications.weatherStyle` and `notifications.updateStyle` with `classic`, `material` or `christmas` (also available through Nix). Classic preserves the fork's existing square cards. Material uses rounded cards, larger spacing and a colored accent; Christmas adds static festive accents using the current palette. The styles apply to popups and history without changing notification actions, persistence or Do Not Disturb. Use the existing test notification button to preview the standard style.
 
 > [!NOTE]
 > The installation instructions below still select the original upstream repository: the Arch command downloads its installer, the Nix flake input is `github:ilyamiro/serpantinum`, and the installer defaults to `ilyamiro/serpantinum`. They do not install this fork.
@@ -51,6 +58,170 @@ On Hyprland or Niri, open **Guide → Bar → Modules** and drag **Window overvi
 The `sysinfo` module, adapted from serpantinum-plus, adds a compact CPU/RAM/temperature readout to a horizontal bar and a system-monitor button to a vertical bar. Add **System info** in the bar's module layout editor. Existing `sysmon` layouts are unchanged. The readout uses the shared `SysData` sampler and does not start a separate polling script.
 
 Clicking the module can launch a terminal system monitor. Set `bar.sysinfoCommand` in the existing settings JSON to an **array of executable arguments**, for example `["foot", "-e", "btop"]`, `["alacritty", "-e", "btop"]`, or `["kitty", "-e", "btop"]`. The command is optional: without it, the module displays statistics but clicking does nothing. The configured terminal and `btop` must be installed. Strings or shell command lines are not accepted.
+
+### Experimental Rust system sampler
+
+The local SysData collector remains the default. If you already have
+[`serpantinum-core` v0.8.1](https://github.com/ilyamiro/serpantinum-core/tree/v0.8.1)
+installed, you can opt into its system-usage feed for a checkout session:
+
+```sh
+SERPANTINUM_SYSINFO_BACKEND=core SERPANTINUM_DIR="$PWD/src" bin/serpantinumd
+```
+
+This uses `serpantinum-core watch sysinfo` with the same sampling interval as the
+local collector. Python 3 bridges its JSON stream to the existing nine-field
+SysData contract. Missing executables, closed streams, malformed or stalled
+feeds trigger the local fallback. The bridge terminates its watcher but does not
+stop the shared Rust daemon. Unset the environment variable and restart the
+shell to return to the default. No Rust service is installed automatically.
+
+The Rust sampler aggregates network counters, unlike the fork's per-interface
+collector; hotplug can therefore produce a different traffic reading. This
+backend is experimental until tested on the target Wayland session. Audio,
+gamma, clipboard, compositor state and brightness keep their existing backends.
+
+### App theming
+
+Open **Settings → Theme → App theming**. The page lists installed applications,
+lets you browse/search the complete catalog, enable individual themes, regenerate
+from the current palette, open generated files, and customize or reset templates.
+All apps are disabled by default. The selection persists across shell restarts.
+
+The catalog includes 46 entries: Kitty, Foot, Ghostty, Alacritty, WezTerm, Fish,
+Fuzzel, Rofi, Wofi, Vicinae, Vim/Neovim, Helix, Btop, fzf, tmux, Starship, Zathura,
+GTK, Atuin, Cava, Lazygit, lsd, Zellij, Qt (qt5ct / qt6ct), KDE, Konsole, native Neovim,
+Obsidian, Micro, VS Code (including VSCodium, Code - OSS and Cursor), Firefox,
+Zen Browser, Emacs, Rio, Halloy, aerc, Kakoune, Bat, Claude Code, Fastfetch,
+Glow, k9s, Sublime Text, Superfile, spotify-player and Yazi. It is a fork-specific adaptation of
+[upstream AppTheming](https://github.com/ilyamiro/serpantinum/blob/82c9fbd387a91226deba00c726ccd7e8b125f0a6/docs/configure/AppTheming.md),
+with the same catalog IDs but not full integration parity.
+
+Generated snippets live under `$QS_STATE_DIR/app-themes/` (default:
+`~/.local/state/serpantinum/app-themes/`). Each app's Details panel shows its path
+and manual integration instructions. Where an app expects its theme in its own
+configuration directory, the **Install theme link** action is available for Helix,
+WezTerm, Btop, Zellij, Atuin, Cava, Vicinae, Qt (qt5ct / qt6ct), KDE, Konsole, Neovim,
+Micro, Emacs (XDG config), Rio, Halloy, aerc, Kakoune, Bat, Fastfetch, Glow,
+k9s, Sublime Text, Superfile and Yazi. It creates a symbolic link to the generated file only after
+confirmation; select the theme in the application. An existing file, link or
+symlinked parent directory is never replaced. A recorded, unchanged link can
+be removed explicitly or by disabling the app. For other apps, link the file
+manually (or copy it if you only want a static snapshot). Some apps need a
+restart or explicit theme reload, and KDE may copy the selected palette rather
+than rereading the source on each update. Bat has an explicit **Rebuild Bat cache**
+action after linking. Kitty has an explicit **Reload Kitty colors** action that
+signals exact Kitty process names owned by the current user (SIGUSR1); no app is
+restarted automatically. JSON and plist themes use ownership hashes instead of
+comments to preserve valid syntax. Yazi generates a complete `serpantinum.yazi`
+flavor directory with `flavor.toml` and `tmtheme.xml`; install its managed directory
+link and set `dark = "serpantinum"` and `light = "serpantinum"` in `[flavor]` of
+`theme.toml`. The legacy `yazi.toml` output is retained. The main flavor template
+is customizable; the preview template is bundled. spotify-player requires a
+manual merge. Claude Code requires a version supporting custom themes. Foot templates target 1.23+ and use the same
+current palette for both modes. Some GTK themes may not honor all color roles. GTK supports an explicit link
+for one existing `gtk-3.0` or `gtk-4.0` directory under `XDG_CONFIG_HOME`, with a
+reversible marked import in `gtk.css`. The other version remains manual. GTK
+settings, GSettings and theme packages are not changed. Qt uses an existing
+qt5ct configuration directory if qt6ct is absent, otherwise defaults to qt6ct;
+an existing managed link retains its recorded location. Select the generated
+custom palette in the corresponding app.
+
+For Kitty, Foot, Fuzzel, Ghostty, tmux and Zathura, an optional **Add include**
+action inserts a marked block in an existing regular config file, only after
+explicit confirmation. It never disables competing directives, creates an app's
+main config, follows symlinked configs, or restarts applications. If the config
+is managed externally, use manual integration instead. **Remove include** or
+**Disable** removes an unchanged owned block; an edited block is refused.
+Generated snippets remain after disabling so manual includes do not break.
+
+VS Code and its variants have an explicit **Manage editor colors** action when
+exactly one supported native `User/settings.json` already exists as writable,
+strict JSON (no comments, trailing commas, duplicate keys or symlinks). It saves
+and replaces only `workbench.colorCustomizations` and
+`editor.tokenColorCustomizations`. Subsequent palette changes update those two
+objects, while unrelated settings and the selected base theme are preserved.
+**Restore editor colors** or disabling the app restores the original values
+(including previously absent keys). JSON formatting can change. If a managed
+value was edited, the integration refuses to overwrite or remove it. Recovery
+values are stored in `$QS_STATE_DIR/app-theme-json/vscode.json`. JSONC, multiple
+native editors and sandboxed installations require manual integration with the
+generated JSONC fragment. The manager never creates a settings file.
+
+For Firefox, LibreWolf, Floorp and Zen, open Details and enter the absolute
+profile directory from `about:profiles` (it must contain `prefs.js`). **Link
+profile theme** creates `chrome/serpantinum.css` as a live symlink and adds a
+marked import to `chrome/userChrome.css` after confirmation. Enable
+`toolkit.legacyUserProfileCustomizations.stylesheets` in `about:config` and
+restart the browser. For Obsidian, enter the absolute vault directory containing
+`.obsidian`, link the theme, then enable the snippet in Appearance. One profile
+or vault per catalog entry is supported; unlink before switching. The manager
+never edits browser preferences or Obsidian's settings. Existing theme files,
+symlinked directories, read-only or conflicting CSS are refused. Unlinking or
+disabling removes only the recorded link and unchanged import; other CSS is
+preserved. Sandboxed apps may need explicit access to the theme path.
+
+**Customize template** copies the built-in template to
+`$QS_STATE_DIR/app-theme-templates/<app>.template` and opens the template folder.
+Edit the file in your editor and click **Regenerate**. Template tokens support
+flat palette roles (`{{blue}}`, `{{on_blue}}`, `{{text:strip}}`), `{{mode}}`,
+and common Matugen color-role references (`{{colors.primary.default.hex}}`,
+`hex_stripped`, `red`, `green`, `blue`). This is a restricted substitution
+renderer, not the full Matugen template language. Reset backs up the custom
+file before restoring the default. External Matugen configs remain authoritative.
+
+The CLI still supports one-shot generation, e.g.:
+
+```sh
+state="${QS_STATE_DIR:-$HOME/.local/state/serpantinum}"
+python3 src/scripts/theming/app_themes.py --state-dir "$state" \
+  --palette "${QS_COLORS_JSON:-$state/qs_colors.json}" --apps kitty,foot,fuzzel
+```
+
+Use `--action list --json` to inspect the catalog, or `--action enable --app kitty`
+to persist a selection. The legacy `SERPANTINUM_APP_THEMES` variable seeds the
+selection only until the first persistent enable/disable operation. All later
+successful Matugen generations update the persisted selection. App reloads and
+manual configuration changes remain under your control.
+
+### Integration regression checks
+
+From the checkout root, run `bash tests/run-integration.sh --offline` for the
+JavaScript and script-level regression tests. Use `--runtime` to also run the
+isolated offscreen Quickshell suites (requires `qs` and its Qt plugins). These
+commands do not launch the live desktop shell or run the installer. Full
+Wayland acceptance, including Niri multi-monitor behavior and real optional
+backends, must be tested separately before merging the integration.
+
+### Unified screenshots on Niri
+
+Use `serpantinum screenshot` as the entry point. The shipped Niri bindings use
+`--region` for manual confirmation, `--quick` for capture on mouse release,
+`--full` for the focused output, `--all` for all outputs, `--window` for the
+focused window, and `--pick-window` for the searchable window picker. Window
+capture requires Niri's `ScreenshotWindow` action (including `id` and `path`)
+and `ScreenshotCaptured` event. The shell waits for the matching completion
+before publishing the image. Niri may also update the clipboard itself.
+
+The region selector works on the focused output. Drag inside the selection to
+move it, or drag an edge/corner handle to resize. Enter confirms; Ctrl+C copies
+only; Ctrl+S saves only; E opens Satty; Escape cancels. The image is cropped from
+the frozen frame using its actual pixel dimensions, not captured a second time.
+By default, confirmed images are saved under `Pictures/Screenshots` (or
+`$XDG_PICTURES_DIR/Screenshots`) and copied to the clipboard. Use `--edit` to
+open Satty, and `--video` to open the recording selector or stop a recording.
+Grim, ImageMagick, Python, wl-clipboard and libnotify support the photo pipeline;
+Satty and recording dependencies are needed only for their respective modes.
+
+For local OCR, install Tesseract and the desired language models (e.g. `eng`
+and `por`). Select a region and click the OCR icon or press O. Alternatively,
+`serpantinum screenshot --ocr` opens the region selector in OCR mode;
+`serpantinum screenshot --full --ocr` recognizes the focused output immediately.
+The text replaces the clipboard contents, without saving the screenshot or
+including recognized text in the notification. The UI language and English are
+preferred when installed; set `SERPANTINUM_OCR_LANG=por+eng` in the shell
+environment to override this choice. No models are downloaded automatically.
+
 
 ## Installation
 
@@ -331,6 +502,33 @@ Adapted from [Mustafa2624/serpantinum-plus](https://github.com/Mustafa2624/serpa
 
 ---
 
+## Quickactions Notes and Calculator
+
+The Notes and Calculator tabs are enabled by default and appear after the
+existing Quickactions tabs. Toggle them in Settings → General, or set
+`quickactions.notesEnabled` / `quickactions.calculatorEnabled` to `false` in
+`settings.json`. Pin the panel while editing for a more stable workspace.
+
+Notes supports multiple notes, title/content search, pinning, and a local
+preview of headings, bold text, lists, and inline code. Save explicitly using
+**Save** or Ctrl+S. The shared store serializes edits across monitors in the
+same shell and rejects a stale edit. It writes atomically to
+`$QS_STATE_QUICKACTIONS/notes/notes.json` or, by default,
+`~/.local/state/serpantinum/quickactions/notes/notes.json` (respecting
+`QS_STATE_DIR`). Back up that file if needed. Unsaved drafts are not persisted
+across shell restarts; do not edit the file externally while the shell is
+running. No note content is sent to a network service.
+
+Calculator supports arithmetic, powers, factorials, percentages (dividing by
+100), scientific functions, DEG/RAD angle modes, and the last 12 calculations
+in the current tab session. Enter or `=` evaluates the expression, and Copy
+uses `wl-copy`. Use explicit multiplication, e.g. `2*pi`, and parentheses for
+functions, e.g. `sin(30)`. It does not use JavaScript evaluation of input and
+has no network or additional calculator dependency. Unit/currency conversion
+and persistent calculation history are not included.
+
+---
+
 ## Optional Quickactions IPC shortcuts
 
 The `quickactions` IPC target controls the Quickactions panel on **one monitor**.
@@ -434,3 +632,37 @@ Copyright (C) 2026 Illia Miroshnichenko
 
 This project is licensed under the GNU Affero General Public License version 3, or (at your option) any later version. See the [LICENSE.md](LICENSE.md) file for the full license text.
 
+
+### Application launcher grid
+
+In Settings → Launcher, enable **Application grid** to switch the Applications tab from a list to icon tiles. Set the maximum columns and visible rows, and choose whether to display names. Narrow windows automatically reduce the column count. The existing list remains the default. File, emoji, command and calculator results keep their existing layouts. Up/Down (including Ctrl+K/Ctrl+J) navigate rows; Left/Right navigate when the search is empty, or use Alt+Left/Alt+Right with a query. Enter activates the selected result.
+
+The settings keys are `launcher.appLayout` (`list` or `grid`), `launcher.gridColumns`, `launcher.gridRows`, and `launcher.gridShowNames`.
+
+### Optional native audio processor
+
+The music popup can use [serpantinum-audio](https://github.com/ilyamiro/serpantinum-audio/tree/v0.4.1) instead of EasyEffects for its ten-band equalizer. The existing EasyEffects backend is still the default; The PipeWire mixer, device selection and volume keys are unchanged. Cava remains the default spectrum visualizer.
+
+1. Install the upstream `serpantinum-audio` v0.4.1 binary separately (Nix: the flake exposes the optional `serpantinum-audio` package). Make it available on the shell's `PATH`.
+2. Stop EasyEffects and disable its autostart yourself if appropriate. Do not run both processors. The shell checks for a running EasyEffects process but cannot prevent an external service from starting later. No services or personal presets are migrated or removed.
+3. Enable **General → Native audio processor** (`general.nativeAudio: true` in settings) and open the music popup. Press **Start** on the equalizer page. This starts the upstream daemon explicitly; opening the popup does not start it. The equalizer reads the daemon settings and sends all ten gains in a single `ctl eq` command when applying a draft or selecting a preset. Other DSP settings are not overwritten.
+4. Stop the native daemon with `serpantinum-audio ctl quit` before returning to EasyEffects. Switching the toggle or closing the shell does not stop an independently running daemon. The legacy equalizer refuses to write or activate while the native socket exists (including a stale socket).
+
+The native daemon persists its own settings in `$XDG_STATE_HOME/serpantinum/audio.state` (default `~/.local/state`). Open **DSP** on the equalizer page to change Dynamic EQ, bypass, balance, mono, channel swap and dynamics (Off, Balanced or Night). Each DSP control applies immediately and confirms the resulting engine value; unsaved manual EQ bands are kept as a draft. Manual sliders are disabled while dynamic EQ or bypass is active. The shell does not overwrite the remaining DSP settings. The shell does not silently start EasyEffects if the native binary or daemon fails. The native start/apply adapter requires a private `$XDG_RUNTIME_DIR` and `pgrep`. Real PipeWire routing, Nix build and QML appearance require local acceptance testing.
+
+Enable **General → Native spectrum visualizer** (`general.nativeVisualizer: true`) separately to use the upstream visualizer instead of Cava. It is independent of the DSP daemon, starts only on demand, and falls back to Cava if the native process exits (including a missing binary). The selection is refreshed on the next demand cycle. The native visualizer can remain silent when the frame is unchanged; it does not use the Cava watchdog. Cava is retained as a dependency for fallback.
+
+### Additional bar styles
+
+In the bar module settings, choose **Morph** (animated geometric workspace indicators), **Trace** (connected workspace nodes with an animated travelling highlight), or **Pill** for the clock. The original workspace and clock styles remain the defaults. Both horizontal and lateral bars use the same workspace selection and scrolling logic. The Pill clock uses the configured time format and date visibility; the lateral version stacks conventional time fields and shows the day of the month.
+
+Merge the following keys into `settings.json` if you prefer declarative configuration:
+
+```json
+{
+  "bar": { "workspacesStyle": "morph", "timeStyle": "pill" },
+  "sideBar": { "workspacesStyle": "trace", "timeStyle": "pill" }
+}
+```
+
+Morph and Trace are shader-free adaptations of the upstream styles and animate only on state changes or hover.

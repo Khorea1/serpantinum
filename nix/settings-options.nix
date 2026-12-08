@@ -19,6 +19,8 @@ let
     avatarPath = mkOpt types.str "Path to the avatar image shown in the shell.";
     wallpaperDir = mkOpt types.str "Directory for wallpapers.";
     workspaceCount = mkOpt types.ints.positive "Default number of workspaces.";
+    nativeAudio = mkOpt types.bool "Use optional serpantinum-audio for the music equalizer.";
+    nativeVisualizer = mkOpt types.bool "Use optional serpantinum-audio spectrum with Cava fallback.";
     muteSfx = mkOpt types.bool "Mute UI sound effects.";
     sfxVolume = mkOpt (types.ints.between 0 100) "UI sound effect volume, 0-100.";
     screenshotCaptureOnRelease = mkOpt types.bool "Capture screenshot region immediately on mouse release.";
@@ -45,8 +47,8 @@ let
     autohideTimeout = mkOpt types.ints.positive "Milliseconds of inactivity before the bar autohides.";
     workspaceCount = mkOpt types.ints.positive "Number of workspace indicators to show.";
     hideEmptyWorkspaces = mkOpt types.bool "Hide unoccupied workspace indicators in the bar.";
-    workspacesStyle = mkOpt (types.enum [ "pills" "numbers" "pacman" ]) "Workspace module display style.";
-    timeStyle = mkOpt (types.enum [ "classic" "material" "badge" ]) "Time module display style.";
+    workspacesStyle = mkOpt (types.enum [ "pills" "numbers" "pacman" "morph" "trace" ]) "Workspace module display style.";
+    timeStyle = mkOpt (types.enum [ "classic" "material" "badge" "pill" ]) "Time module display style.";
     timeShowDate = mkOpt types.bool "Display date text alongside clock in time module.";
     time = mkOption {
       type = freeform {
@@ -96,6 +98,10 @@ let
     itemCount = mkOpt types.ints.positive "Number of search results displayed simultaneously.";
     terminalCommand = mkOpt types.str "Terminal execution prefix command.";
     smartRanking = mkOpt types.bool "Rank apps and widgets by usage frequency and recency.";
+    appLayout = mkOpt (types.enum [ "list" "grid" ]) "Application result layout.";
+    gridColumns = mkOpt (types.ints.between 2 10) "Maximum application grid columns.";
+    gridRows = mkOpt (types.ints.between 1 8) "Maximum visible application grid rows.";
+    gridShowNames = mkOpt types.bool "Show application names under grid icons.";
   };
 
   osdSubmodule = freeform {
@@ -158,6 +164,10 @@ let
   };
 
   notificationsSubmodule = freeform {
+    defaultStyle = mkOpt (types.enum [ "classic" "material" "christmas" ]) "Card style for default notifications.";
+    screenshotStyle = mkOpt (types.enum [ "classic" "material" "christmas" ]) "Card style for screenshot notifications.";
+    weatherStyle = mkOpt (types.enum [ "classic" "material" "christmas" ]) "Card style for weather notifications.";
+    updateStyle = mkOpt (types.enum [ "classic" "material" "christmas" ]) "Card style for update notifications.";
     dnd = mkOpt types.bool "Do Not Disturb - suppress notification popups.";
     position = mkOpt (types.either (types.enum [ "top right" "top center" "top left" "bottom right" "bottom center" "bottom left" "custom" ]) types.str) "Corner or edge of the screen notifications appear in.";
     horizontalPosition = mkOpt (types.ints.between 0 100) "Horizontal position percentage across the screen.";
@@ -199,6 +209,27 @@ in
     wallpaperDir = mkOpt types.str ''
       Directory Serpantinum reads wallpapers from.
     '';
+    quickactions = mkOption {
+      type = freeform {
+        notesEnabled = mkOpt types.bool "Show the Quickactions notes editor (enabled by default).";
+        calculatorEnabled = mkOpt types.bool "Show the Quickactions scientific calculator (enabled by default).";
+      };
+      default = { };
+    };
+    wallpaperCarousel = mkOption {
+      type = freeform {
+        enabled = mkOpt types.bool "Enable independent automatic wallpaper rotation on connected monitors.";
+        interval = mkOpt (types.ints.between 10 604800) "Rotation interval in seconds (default 1800).";
+        includeVideos = mkOpt types.bool "Include video wallpapers in rotation (disabled by default).";
+      };
+      default = { };
+    };
+    wallpaperPicker = mkOption {
+      type = freeform {
+        style = mkOpt (types.enum [ "classic" "grid" "gallery" ]) "Wallpaper picker layout.";
+      };
+      default = { };
+    };
     wallpaper_dir = mkOpt types.str ''
       Alias for wallpaperDir.
     '';

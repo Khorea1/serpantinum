@@ -1,0 +1,14 @@
+{
+  "name": "Yazi",
+  "category": "tools",
+  "binaries": [
+    "yazi"
+  ],
+  "output": "yazi.toml",
+  "comment": "#",
+  "manual": "Install the flavor link, then set dark = \"serpantinum\" and light = \"serpantinum\" under [flavor] in theme.toml. The flavor contains UI and preview syntax colors.",
+  "install": {
+    "root": "config",
+    "file": "yazi/flavors/serpantinum.yazi"
+  }
+}

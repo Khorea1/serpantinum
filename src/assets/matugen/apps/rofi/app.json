@@ -1,0 +1,10 @@
+{
+  "name": "Rofi",
+  "category": "launchers",
+  "binaries": [
+    "rofi"
+  ],
+  "output": "rofi.rasi",
+  "comment": "/* */",
+  "manual": "@theme \"{path}\""
+}

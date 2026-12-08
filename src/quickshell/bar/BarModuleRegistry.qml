@@ -59,6 +59,24 @@ QtObject {
                     horizontalFace: "faces/workspaces/PacmanFace.qml",
                     verticalFace: "faces/workspaces/SidePacmanFace.qml",
                     faceFile: "faces/workspaces/PacmanFace.qml"
+                },
+                "morph": {
+                    id: "morph",
+                    name: typeof I18n !== "undefined" ? I18n.t("guide.bar.modules.workspaces.style.name.morph", "Morph") : "Morph",
+                    desc: typeof I18n !== "undefined" ? I18n.t("guide.bar.modules.workspaces.style.morph", "Morphing geometric indicators") : "Morphing geometric indicators",
+                    icon: "󰝥",
+                    horizontalFace: "faces/workspaces/MorphFace.qml",
+                    verticalFace: "faces/workspaces/SideMorphFace.qml",
+                    faceFile: "faces/workspaces/MorphFace.qml"
+                },
+                "trace": {
+                    id: "trace",
+                    name: typeof I18n !== "undefined" ? I18n.t("guide.bar.modules.workspaces.style.name.trace", "Trace") : "Trace",
+                    desc: typeof I18n !== "undefined" ? I18n.t("guide.bar.modules.workspaces.style.trace", "Connected nodes with a traveling pulse") : "Connected nodes with a traveling pulse",
+                    icon: "󰕠",
+                    horizontalFace: "faces/workspaces/TraceFace.qml",
+                    verticalFace: "faces/workspaces/SideTraceFace.qml",
+                    faceFile: "faces/workspaces/TraceFace.qml"
                 }
             }
         },
@@ -130,6 +148,15 @@ QtObject {
                     horizontalFace: "faces/timedate/BadgeFace.qml",
                     verticalFace: "faces/timedate/SideBadgeFace.qml",
                     faceFile: "faces/timedate/BadgeFace.qml"
+                },
+                "pill": {
+                    id: "pill",
+                    name: typeof I18n !== "undefined" ? I18n.t("guide.bar.modules.timedate.style.name.pill", "Pill") : "Pill",
+                    desc: typeof I18n !== "undefined" ? I18n.t("guide.bar.modules.timedate.style.pill", "Rounded accent capsule") : "Rounded accent capsule",
+                    icon: "󰃰",
+                    horizontalFace: "faces/timedate/PillFace.qml",
+                    verticalFace: "faces/timedate/SidePillFace.qml",
+                    faceFile: "faces/timedate/PillFace.qml"
                 }
             }
         },

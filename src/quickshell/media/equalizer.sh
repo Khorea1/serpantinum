@@ -8,6 +8,21 @@ PRESET_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/easyeffects/output"
 PRESET_NAME="live_eq"
 PRESET_FILE="$PRESET_DIR/${PRESET_NAME}.json"
 
+# Do not activate two processors. A stale socket also requires manual resolution.
+if [ -n "$XDG_RUNTIME_DIR" ]; then
+    native_socket="$XDG_RUNTIME_DIR/serpantinum-audio.sock"
+else
+    native_socket="/tmp/serpantinum-audio-$(id -u).sock"
+fi
+if [ -S "$native_socket" ]; then
+    if [ "$1" = get ]; then
+        printf '%s\n' '{"backend":"legacy","status":"native_running"}'
+        exit 0
+    fi
+    echo 'Stop serpantinum-audio before using EasyEffects.' >&2
+    exit 1
+fi
+
 mkdir -p "$PRESET_DIR"
 
 if [ ! -f "$STATE_FILE" ]; then

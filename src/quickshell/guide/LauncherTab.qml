@@ -24,7 +24,11 @@ Item {
         "width": 600,
         "itemCount": 6,
         "terminalCommand": "kitty -e",
-        "smartRanking": true
+        "smartRanking": true,
+        "appLayout": "list",
+        "gridColumns": 5,
+        "gridRows": 3,
+        "gridShowNames": true
     })
 
     property var launcherSettings: {
@@ -41,6 +45,11 @@ Item {
     property int currentItemCount: launcherSettings && launcherSettings.itemCount !== undefined ? launcherSettings.itemCount : 6
     property string currentTerminalCommand: launcherSettings && launcherSettings.terminalCommand !== undefined ? launcherSettings.terminalCommand : "kitty -e"
     property bool currentSmartRanking: launcherSettings && launcherSettings.smartRanking !== undefined ? launcherSettings.smartRanking : true
+
+    property bool gridEnabled: launcherSettings && launcherSettings.appLayout === "grid"
+    property int gridColumns: launcherSettings && launcherSettings.gridColumns > 0 ? launcherSettings.gridColumns : 5
+    property int gridRows: launcherSettings && launcherSettings.gridRows > 0 ? launcherSettings.gridRows : 3
+    property bool gridShowNames: !launcherSettings || launcherSettings.gridShowNames !== false
 
     function syncSettings() {
         let s = (typeof Config !== "undefined" && typeof Config.getSetting === "function")
@@ -200,6 +209,109 @@ Item {
                         let rounded = Math.round(widthSelector.value);
                         launcherTabRoot.currentWidth = rounded;
                         launcherTabRoot.updateLauncherSetting("width", rounded);
+                    }
+                }
+            }
+
+            SettingsRow {
+                rootObj: launcherTabRoot.rootObj
+                icon: "󰓫"
+                title: I18n.t("guide.launcher.grid.title", "Application grid")
+                description: I18n.t("guide.launcher.grid.desc", "Display applications as icon tiles instead of a list")
+                Toggle {
+                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                    checked: launcherTabRoot.gridEnabled
+                    accentColor: ThemeBackend.mauve
+                    baseColor: ThemeBackend.surface1
+                    handleColor: ThemeBackend.crust
+                    handleOffColor: ThemeBackend.text
+                    onToggled: function(val) {
+                        launcherTabRoot.updateLauncherSetting("appLayout", val ? "grid" : "list");
+                    }
+                }
+            }
+
+            SettingsRow {
+                rootObj: launcherTabRoot.rootObj
+                visible: launcherTabRoot.gridEnabled
+                icon: "󰓫"
+                title: I18n.t("guide.launcher.grid.columns", "Grid columns")
+                description: I18n.t("guide.launcher.grid.columns_desc", "Maximum number of columns; narrow windows use fewer")
+                NumberSelector {
+                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                    implicitWidth: rootObj.s(150)
+                    implicitHeight: rootObj.s(32)
+                    from: 2
+                    to: 10
+                    stepSize: 1
+                    decimals: 0
+                    value: launcherTabRoot.gridColumns
+                    baseColor: ThemeBackend.surface0
+                    accentColor: ThemeBackend.mauve
+                    buttonColor: ThemeBackend.surface1
+                    buttonTextColor: ThemeBackend.text
+                    textColor: ThemeBackend.text
+                    subTextColor: ThemeBackend.subtext0
+                    borderColor: Qt.alpha(ThemeBackend.surface2, 0.6)
+                    cornerRadius: ThemeBackend.borderRadius
+                    fontFamily: ThemeBackend.fontFamily
+                    fontPixelSize: rootObj.s(11)
+                    onValueChanged: function(val) {
+                        const n = Math.round(typeof val === "number" ? val : value);
+                        if (n >= from && n <= to && n !== launcherTabRoot.gridColumns)
+                            launcherTabRoot.updateLauncherSetting("gridColumns", n);
+                    }
+                }
+            }
+
+            SettingsRow {
+                rootObj: launcherTabRoot.rootObj
+                visible: launcherTabRoot.gridEnabled
+                icon: "󰓫"
+                title: I18n.t("guide.launcher.grid.rows", "Grid rows")
+                description: I18n.t("guide.launcher.grid.rows_desc", "Maximum number of visible rows")
+                NumberSelector {
+                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                    implicitWidth: rootObj.s(150)
+                    implicitHeight: rootObj.s(32)
+                    from: 1
+                    to: 8
+                    stepSize: 1
+                    decimals: 0
+                    value: launcherTabRoot.gridRows
+                    baseColor: ThemeBackend.surface0
+                    accentColor: ThemeBackend.mauve
+                    buttonColor: ThemeBackend.surface1
+                    buttonTextColor: ThemeBackend.text
+                    textColor: ThemeBackend.text
+                    subTextColor: ThemeBackend.subtext0
+                    borderColor: Qt.alpha(ThemeBackend.surface2, 0.6)
+                    cornerRadius: ThemeBackend.borderRadius
+                    fontFamily: ThemeBackend.fontFamily
+                    fontPixelSize: rootObj.s(11)
+                    onValueChanged: function(val) {
+                        const n = Math.round(typeof val === "number" ? val : value);
+                        if (n >= from && n <= to && n !== launcherTabRoot.gridRows)
+                            launcherTabRoot.updateLauncherSetting("gridRows", n);
+                    }
+                }
+            }
+
+            SettingsRow {
+                rootObj: launcherTabRoot.rootObj
+                visible: launcherTabRoot.gridEnabled
+                icon: "󰓫"
+                title: I18n.t("guide.launcher.grid.names", "Show application names")
+                description: I18n.t("guide.launcher.grid.names_desc", "Show labels below icons in the grid")
+                Toggle {
+                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                    checked: launcherTabRoot.gridShowNames
+                    accentColor: ThemeBackend.mauve
+                    baseColor: ThemeBackend.surface1
+                    handleColor: ThemeBackend.crust
+                    handleOffColor: ThemeBackend.text
+                    onToggled: function(val) {
+                        launcherTabRoot.updateLauncherSetting("gridShowNames", val);
                     }
                 }
             }

@@ -1,0 +1,30 @@
+# Pinned recipe from Serpantinum upstream 2.6.3 (82c9fbd).
+{ lib
+, stdenv
+, fetchFromGitHub
+, pkg-config
+, pipewire
+}:
+stdenv.mkDerivation (finalAttrs: {
+  pname = "serpantinum-audio";
+  version = "0.4.1";
+  src = fetchFromGitHub {
+    owner = "ilyamiro";
+    repo = "serpantinum-audio";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-kcC+Pdy3yiMpbME7ay1I4DkMnzBSoeWWn57dVRsMm/E=";
+  };
+  strictDeps = true;
+  nativeBuildInputs = [ pkg-config ];
+  buildInputs = [ pipewire ];
+  doCheck = true;
+  checkTarget = "test";
+  makeFlags = [ "PREFIX=$(out)" ];
+  meta = {
+    description = "PipeWire audio processor for the Serpantinum shell";
+    homepage = "https://github.com/ilyamiro/serpantinum-audio";
+    license = lib.licenses.agpl3Only;
+    mainProgram = "serpantinum-audio";
+    platforms = lib.platforms.linux;
+  };
+})

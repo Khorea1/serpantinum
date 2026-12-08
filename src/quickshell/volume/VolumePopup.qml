@@ -71,11 +71,24 @@ Item {
     }
 
     property string activeTab: "outputs"
+    property bool restoringIdleState: false
+
+    function saveIdleState() {
+        return { tab: activeTab };
+    }
+
+    function restoreIdleState(state) {
+        if (!state || ["outputs", "inputs", "apps"].indexOf(state.tab) === -1) return;
+        restoringIdleState = true;
+        activeTab = state.tab;
+        restoringIdleState = false;
+    }
+
     onActiveTabChanged: {
         let newIndex = (activeTab === "outputs") ? 0 : ((activeTab === "inputs") ? 1 : 2);
         if (tabSwitch.currentIndex !== newIndex) {
             tabSwitch.currentIndex = newIndex;
-            if (typeof Sounds !== "undefined") {
+            if (!restoringIdleState && typeof Sounds !== "undefined") {
                 Sounds.playSfx(tabSwitch.switchSound);
             }
         }

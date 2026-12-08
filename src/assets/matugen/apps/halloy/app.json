@@ -1,0 +1,14 @@
+{
+  "name": "Halloy",
+  "category": "apps",
+  "binaries": [
+    "halloy"
+  ],
+  "output": "halloy.toml",
+  "comment": "#",
+  "manual": "Install the theme link, then set theme = \"serpantinum\" in Halloy config.toml.",
+  "install": {
+    "root": "config",
+    "file": "halloy/themes/serpantinum.toml"
+  }
+}

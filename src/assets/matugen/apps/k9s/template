@@ -1,0 +1,27 @@
+k9s:
+  body:
+    fgColor: "{{colors.on_surface.default.hex}}"
+    bgColor: "{{colors.surface.default.hex}}"
+    logoColor: "{{colors.primary.default.hex}}"
+  prompt:
+    fgColor: "{{colors.on_surface.default.hex}}"
+    bgColor: "{{colors.surface_container.default.hex}}"
+    suggestColor: "{{colors.outline.default.hex}}"
+  info:
+    fgColor: "{{colors.secondary.default.hex}}"
+    sectionColor: "{{colors.on_surface.default.hex}}"
+  dialog:
+    fgColor: "{{colors.on_surface.default.hex}}"
+    bgColor: "{{colors.surface_container_high.default.hex}}"
+    buttonFgColor: "{{colors.on_surface.default.hex}}"
+    buttonBgColor: "{{colors.surface_container_highest.default.hex}}"
+    buttonFocusFgColor: "{{colors.on_primary.default.hex}}"
+    buttonFocusBgColor: "{{colors.primary.default.hex}}"
+    labelFgColor: "{{colors.tertiary.default.hex}}"
+    fieldFgColor: "{{colors.on_surface.default.hex}}"
+  views:
+    table:
+      fgColor: "{{colors.on_surface.default.hex}}"
+      bgColor: "{{colors.surface.default.hex}}"
+      cursorColor: "{{colors.primary.default.hex}}"
+      markColor: "{{colors.tertiary.default.hex}}"

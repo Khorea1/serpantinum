@@ -1,0 +1,10 @@
+{
+  "name": "lsd",
+  "category": "tools",
+  "binaries": [
+    "lsd"
+  ],
+  "output": "lsd.yaml",
+  "comment": "#",
+  "manual": "Copy to lsd/colors.yaml and select custom theme in config.yaml."
+}

@@ -58,6 +58,16 @@
       "bar_side_modules": "Side modules"
     },
     "launcher": {
+      "grid": {
+        "title": "Application grid",
+        "desc": "Display applications as icon tiles instead of a list",
+        "columns": "Grid columns",
+        "columns_desc": "Maximum number of columns; narrow windows use fewer",
+        "rows": "Grid rows",
+        "rows_desc": "Maximum number of visible rows",
+        "names": "Show application names",
+        "names_desc": "Show labels below icons in the grid"
+      },
       "position": {
         "title": "Screen position",
         "desc": "Select which screen edge the launcher attaches to",
@@ -86,6 +96,16 @@
       "test": "Open launcher"
     },
     "notifications": {
+      "styles": {
+        "default": "Standard notification style",
+        "screenshot": "Screenshot notification style",
+        "weather": "Weather notification style",
+        "update": "Update notification style",
+        "desc": "Choose the appearance in popups and notification history",
+        "classic": "Classic",
+        "material": "Material",
+        "christmas": "Christmas"
+      },
       "dnd": {
         "title": "Do not disturb",
         "desc": "Mute popup notifications except for critical alerts"
@@ -206,6 +226,14 @@
         "select": "Select",
         "select_image_path": "Select image path..."
       },
+      "nativevisualizer": {
+        "title": "Native spectrum visualizer",
+        "desc": "Use serpantinum-audio for spectrum frames; falls back to Cava if the process exits. Takes effect on the next playback demand."
+      },
+      "nativeaudio": {
+        "title": "Native audio processor",
+        "desc": "Use serpantinum-audio for the equalizer. Stop EasyEffects first; start the engine from the music popup."
+      },
       "mutesfx": {
         "title": "Mute SFX",
         "desc": "Disable user interface sound effects"
@@ -215,6 +243,14 @@
         "desc": "Doesn't affect system audio outputs"
       },
       "quickactions": {
+        "notes": {
+          "title": "Quickactions: Notes",
+          "desc": "Show the local notes editor"
+        },
+        "calculator": {
+          "title": "Quickactions: Calculator",
+          "desc": "Show the scientific calculator"
+        },
         "title": "Quickactions",
         "desc": "Enable floating quickactions overlay",
         "snake": {
@@ -307,10 +343,14 @@
         "actions": "Actions",
         "workspaces": {
           "style": {
+            "morph": "Morphing geometric indicators",
+            "trace": "Connected nodes with a traveling pulse",
             "name": {
               "pills": "Pills",
               "numbers": "Numbers",
-              "pacman": "Pacman"
+              "pacman": "Pacman",
+              "morph": "Morph",
+              "trace": "Trace"
             }
           },
           "name": "Workspaces"
@@ -329,10 +369,12 @@
         "timedate": {
           "name": "Time & Date",
           "style": {
+            "pill": "Rounded accent capsule",
             "name": {
               "classic": "Classic",
               "material": "Material",
-              "badge": "Dot Matrix"
+              "badge": "Dot Matrix",
+              "pill": "Pill"
             }
           }
         },
@@ -482,6 +524,72 @@
       }
     },
     "theme": {
+      "apps": {
+        "title": "App theming",
+        "appearance": "Appearance",
+        "description": "Generate application themes from the current shell palette. Choose apps individually and keep your own dotfiles.",
+        "refresh": "Refresh",
+        "generate": "Regenerate",
+        "open_output": "Open themes",
+        "working": "Working…",
+        "opt_in": "Disabled by default. Linking a configuration requires confirmation.",
+        "search": "Search applications…",
+        "installed": "Installed only",
+        "all": "All apps",
+        "empty": "No matching applications. Switch to All apps to browse the catalog.",
+        "not_detected": "Not detected",
+        "enabled": "Enabled",
+        "disabled": "Disabled",
+        "enable": "Enable",
+        "disable": "Disable",
+        "details": "Details",
+        "copy": "Copy instructions",
+        "open_theme": "Open theme",
+        "customize": "Customize template",
+        "reset": "Reset template",
+        "link": "Add include",
+        "unlink": "Remove include",
+        "linked": "Managed include installed. Existing color directives may still take precedence.",
+        "manual": "Manual integration; your application configuration is not edited automatically.",
+        "confirm_reset": "Restore the built-in template? Your customized template will be backed up.",
+        "confirm_config": "Confirm this explicit change to the managed include in:",
+        "cancel": "Cancel",
+        "confirm": "Confirm",
+        "failed": "App theme operation failed.",
+        "custom_path": "Custom template",
+        "open_templates": "Open templates",
+        "modified": "Managed include was edited. Resolve it manually before unlinking.",
+        "unavailable": "Automatic include unavailable for this configuration. Use the instructions above.",
+        "install_file": "Install theme link",
+        "uninstall_file": "Remove theme link",
+        "file_linked": "Theme file linked. Select the theme in the app; updates follow the generated file.",
+        "file_modified": "The managed theme link has changed. Resolve it manually.",
+        "file_available": "Install a live theme link without changing the app configuration.",
+        "file_unavailable": "Theme location is occupied or managed externally. Use manual integration.",
+        "confirm_file": "Confirm the managed theme link change at:",
+        "link_json": "Manage editor colors",
+        "unlink_json": "Restore editor colors",
+        "json_linked": "The two color customization settings follow the palette. Other settings are preserved.",
+        "json_modified": "Managed settings changed or became inaccessible. Resolve manually before removing.",
+        "json_available": "Explicitly replace the two color customization objects, keeping their original values for restoration.",
+        "json_unavailable": "Requires exactly one existing, writable, non-symlinked native strict JSON settings file. JSONC, multiple editors and Flatpak need manual integration.",
+        "reload_kitty": "Reload Kitty colors",
+        "gtk_path": "Absolute GTK 3 or GTK 4 configuration directory",
+        "link_gtk": "Link GTK colors",
+        "unlink_gtk": "Remove GTK colors",
+        "gtk_linked": "GTK colors linked. Restart applications if needed.",
+        "gtk_available": "Choose the existing gtk-3.0 or gtk-4.0 directory under XDG_CONFIG_HOME.",
+        "confirm_gtk": "Confirm adding or removing a marked import in gtk.css. Other GTK settings are preserved:",
+        "reload_bat": "Rebuild Bat cache",
+        "profile_path": "Absolute path to profile or vault",
+        "link_profile": "Link profile theme",
+        "unlink_profile": "Remove profile theme",
+        "profile_available": "Choose one existing browser profile (about:profiles) or Obsidian vault. No profile is selected automatically.",
+        "profile_linked": "Theme linked. Enable browser custom stylesheets or the Obsidian snippet manually.",
+        "profile_modified": "Managed profile files changed or became inaccessible. Resolve manually before unlinking.",
+        "confirm_profile": "Confirm linking or unlinking the theme in this profile or vault. Browser userChrome.css receives or loses only a marked import. Other settings are not changed:",
+        "confirm_json": "Confirm replacing or restoring workbench.colorCustomizations and editor.tokenColorCustomizations. Other settings are preserved; JSON formatting may change. Original values are saved in state. File:"
+      },
       "font": {
         "title": "Font",
         "desc": "Choose the default used by serpantinum",
@@ -501,6 +609,17 @@
         "title": "Wallpaper directory",
         "desc": "Directory to search for wallpapers",
         "select_dir": "Select directory...",
+        "carousel_title": "Wallpaper carousel",
+        "carousel_desc": "Automatically rotate local wallpapers independently on each monitor",
+        "carousel_interval": "Carousel interval",
+        "carousel_interval_desc": "Seconds between changes (10 to 604800; default 1800)",
+        "carousel_videos": "Include videos",
+        "carousel_videos_desc": "Allow video wallpapers in automatic rotation",
+        "picker_title": "Wallpaper picker layout",
+        "picker_desc": "Choose the layout for the next time the wallpaper picker opens",
+        "picker_classic": "Classic",
+        "picker_grid": "Grid",
+        "picker_gallery": "Gallery",
         "select_wallpaper": "Select wallpaper",
         "no_wallpaper_selected": "No wallpaper selected",
         "select": "Wallpaper"
@@ -508,6 +627,7 @@
     },
     "file_picker": {
       "title": "Choose image",
+      "video_title": "Choose video",
       "input_placeholder": "Search...",
       "not_found": "No files found",
       "no_file_selected": "No file selected",
@@ -516,6 +636,7 @@
         "home": "Home",
         "downloads": "Downloads",
         "pictures": "Pictures",
+        "videos": "Videos",
         "music": "Music",
         "documents": "Documents"
       }
@@ -538,6 +659,7 @@
       }
     },
     "theme_editor": {
+      "edit_title": "Edit color theme",
       "title": "New color theme",
       "name_placeholder": "Theme name...",
       "preview": "Preview",
@@ -893,6 +1015,28 @@
     "via_source": "Via {source}",
     "offline": "Offline",
     "equalizer": "Equalizer",
+    "native_audio": {
+      "start": "Start",
+      "loading": "Loading",
+      "offline": "Engine stopped",
+      "missing": "Engine missing",
+      "conflict": "EasyEffects active",
+      "native_running": "Native engine active",
+      "error": "Engine error",
+      "mode_blocked": "Dynamic EQ / bypass",
+      "dsp": "DSP",
+      "dynamic": "Dynamic EQ",
+      "bypass": "Bypass",
+      "mono": "Mono",
+      "swap": "Swap channels",
+      "balance": "Balance",
+      "dynamics": "Dynamics",
+      "off": "Off",
+      "balanced": "Balanced",
+      "night": "Night",
+      "unsupported": "Unsupported by engine",
+      "dsp_hint": "Effects are applied immediately. Dynamic EQ and bypass disable manual EQ until switched off."
+    },
     "eq": {
       "apply": "Apply",
       "saved": "Saved"
@@ -971,7 +1115,37 @@
     }
   },
   "quickactions": {
+    "notes": {
+      "new": "New",
+      "back": "Back",
+      "discard": "Discard draft?",
+      "loading": "Loading notes…",
+      "saving": "Saving…",
+      "load_error": "Could not read notes. The existing file was not changed.",
+      "save_error": "Could not save. Your draft remains open.",
+      "conflict": "This note changed on another screen. Copy your draft before reopening it.",
+      "search": "Search notes",
+      "untitled": "Untitled",
+      "title": "Title",
+      "content": "Write a note…",
+      "edit": "Edit",
+      "preview": "Preview",
+      "delete": "Delete",
+      "confirm_delete": "Confirm deletion",
+      "save": "Save",
+      "too_long": "Note exceeds 100,000 characters."
+    },
+    "calculator": {
+      "copy": "Copy",
+      "error": {
+        "syntax": "Invalid expression",
+        "domain": "Out of range or undefined",
+        "div0": "Division by zero"
+      }
+    },
     "tabs": {
+      "notes": "Notes",
+      "calculator": "Calculator",
       "draw": "Drawing",
       "system": "System usage",
       "timer": "Timer",
@@ -1096,10 +1270,17 @@
   "screenshot": {
     "video_mode": "Click record (portal handles area selection)",
     "select_region": "Select region to capture",
+    "pick_window": "Choose a window to capture...",
     "no_microphones": "No microphones (install pulseaudio)",
     "qr_timeout": "Scan timed out or failed.",
     "qr_not_found": "No QR code found.",
+    "ocr_action": "Recognize text (O)",
     "notifications": {
+      "ocr_conflict": "OCR cannot be combined with editing, recording, QR scanning or image delivery options.",
+      "ocr_copied_title": "Recognized text copied",
+      "ocr_empty_title": "No text recognized",
+      "ocr_failed_body": "Text recognition failed. Check Tesseract and its installed language models.",
+      "ocr_clipboard_error": "Could not copy recognized text.",
       "screenshot_app_name": "Screenshot",
       "recorder_app_name": "Screen recorder",
       "system_app_name": "Screenshot system",
@@ -1111,7 +1292,10 @@
       "recording_error_title": "Error",
       "recording_error_body": "Failed to save the video file.",
       "recording_started_title": "Recording started",
-      "recording_started_body": "Press your screenshot shortcut again to stop.",
+      "recording_started_body": "Use the recording shortcut again to stop.",
+      "capture_error_title": "Screenshot failed",
+      "capture_error_body": "Could not capture the requested image.",
+      "copied_title": "Screenshot copied",
       "screenshot_saved_title": "Screenshot saved",
       "screenshot_saved_body": "File: {file}\nFolder: {folder}"
     }
@@ -1170,6 +1354,9 @@
     }
   },
   "wallpaper": {
+    "picker": {
+      "apply": "Apply wallpaper"
+    },
     "notifications": {
       "downloading": "Downloading wallpaper...",
       "type_to_search": "Type something to search...",
@@ -1283,6 +1470,7 @@
       "music": "Music",
       "weather": "Weather",
       "image": "Image",
+      "video": "Video",
       "visualizer": "Visualizer",
       "user": "User",
       "usage": "Usage",
@@ -1332,7 +1520,8 @@
     },
     "settings": {
       "lyricsLines": "Lines",
-      "lyricsAlignment": "Alignment"
+      "lyricsAlignment": "Alignment",
+      "muted": "Muted"
     },
     "align": {
       "left": "Left",

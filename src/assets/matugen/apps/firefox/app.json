@@ -1,0 +1,13 @@
+{
+  "name": "Firefox / LibreWolf / Floorp",
+  "category": "apps",
+  "binaries": [
+    "firefox",
+    "librewolf",
+    "floorp"
+  ],
+  "output": "firefox.css",
+  "comment": "/* */",
+  "manual": "In about:profiles, choose the profile. Link {path} as chrome/serpantinum.css; add @import url(\"serpantinum.css\"); at the top of chrome/userChrome.css. Enable toolkit.legacyUserProfileCustomizations.stylesheets in about:config and restart. Flatpak needs access to the theme path.",
+  "profile": "browser"
+}

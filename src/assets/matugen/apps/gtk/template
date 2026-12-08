@@ -1,0 +1,15 @@
+@define-color theme_bg_color {{surface0}};
+@define-color theme_fg_color {{text}};
+@define-color theme_base_color {{crust}};
+@define-color theme_text_color {{text}};
+@define-color theme_selected_bg_color {{blue}};
+@define-color theme_selected_fg_color {{on_blue}};
+@define-color accent_bg_color {{blue}};
+@define-color accent_fg_color {{on_blue}};
+@define-color window_bg_color {{crust}};
+@define-color window_fg_color {{text}};
+@define-color view_bg_color {{surface0}};
+@define-color view_fg_color {{text}};
+@define-color headerbar_bg_color {{surface1}};
+@define-color headerbar_fg_color {{text}};
+@define-color error_color {{red}};

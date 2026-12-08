@@ -8,6 +8,7 @@ import "../"
 
 Notification {
     id: faceRoot
+    styleType: "weather"
 
     fullSummary: model ? (model.summary || I18n.t("notifications.types.weather.fallback_summary")) : ""
     fullBody: model ? (model.body || I18n.t("notifications.types.weather.fallback_body")) : ""

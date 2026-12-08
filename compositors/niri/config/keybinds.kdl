@@ -9,10 +9,15 @@ binds {
     XF86MonBrightnessDown { spawn "serpantinum" "brightness" "lower"; }
     XF86MonBrightnessUp { spawn "serpantinum" "brightness" "raise"; }
 
-    Print { spawn "serpantinum" "screenshot"; }
-    Shift+Print { spawn "serpantinum" "screenshot" "--edit"; }
-    Super+Print { spawn "serpantinum" "screenshot" "--full"; }
-    Super+Shift+Print { spawn "serpantinum" "screenshot" "--full" "--edit"; }
+    // Serpantinum screenshot modes (single capture and delivery manager).
+    Print repeat=false hotkey-overlay-title="Screenshot: Select Region" { spawn "serpantinum" "screenshot" "--region"; }
+    Shift+Print repeat=false hotkey-overlay-title="Screenshot: Quick Region" { spawn "serpantinum" "screenshot" "--quick"; }
+    Ctrl+Print repeat=false hotkey-overlay-title="Screenshot: Focused Output" { spawn "serpantinum" "screenshot" "--full"; }
+    Alt+Print repeat=false hotkey-overlay-title="Screenshot: Focused Window" { spawn "serpantinum" "screenshot" "--window"; }
+    Alt+Shift+Print repeat=false hotkey-overlay-title="Screenshot: Pick Window" { spawn "serpantinum" "screenshot" "--pick-window"; }
+    Ctrl+Shift+Print repeat=false hotkey-overlay-title="Screenshot: Edit Region" { spawn "serpantinum" "screenshot" "--region" "--edit"; }
+    Super+Print repeat=false hotkey-overlay-title="Screenshot: All Outputs" { spawn "serpantinum" "screenshot" "--all"; }
+    Super+Shift+Print repeat=false hotkey-overlay-title="Screen Recording: Start/Stop" { spawn "serpantinum" "screenshot" "--video"; }
 
     XF86PowerOff { spawn "serpantinum" "lock"; }
     Mod+L { spawn "serpantinum" "lock"; }

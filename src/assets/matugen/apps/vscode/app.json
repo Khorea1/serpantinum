@@ -1,0 +1,19 @@
+{
+  "name": "VS Code / VSCodium / Code - OSS / Cursor",
+  "category": "editors",
+  "binaries": [
+    "code",
+    "codium",
+    "code-oss",
+    "cursor"
+  ],
+  "output": "vscode-settings.jsonc",
+  "comment": "//",
+  "manual": "Merge the two generated properties into User/settings.json, or explicitly manage them if exactly one supported native strict-JSON settings file exists. Existing values are saved and restored on unlink. JSONC is manual.",
+  "json_settings": [
+    "Code/User/settings.json",
+    "VSCodium/User/settings.json",
+    "Code - OSS/User/settings.json",
+    "Cursor/User/settings.json"
+  ]
+}

@@ -1,0 +1,27 @@
+"ui.background" = { bg = "bg" }
+"ui.text" = "fg"
+"ui.cursor" = { fg = "on_accent", bg = "accent" }
+"ui.selection" = { bg = "selection" }
+"ui.statusline" = { fg = "fg", bg = "soft" }
+"ui.linenr" = "muted"
+"ui.linenr.selected" = "accent"
+"ui.menu" = { fg = "fg", bg = "soft" }
+"ui.menu.selected" = { fg = "on_accent", bg = "accent" }
+"comment" = { fg = "muted", modifiers = ["italic"] }
+"keyword" = "accent"
+"function" = "secondary"
+"string" = "secondary"
+"constant" = "tertiary"
+"type" = "tertiary"
+"error" = "error"
+[palette]
+bg = "{{crust}}"
+fg = "{{text}}"
+soft = "{{surface1}}"
+muted = "{{subtext1}}"
+accent = "{{blue}}"
+on_accent = "{{on_blue}}"
+selection = "{{yellow}}"
+secondary = "{{green}}"
+tertiary = "{{peach}}"
+error = "{{red}}"

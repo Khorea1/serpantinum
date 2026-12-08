@@ -1,0 +1,15 @@
+{
+  "name": "Qt (qt5ct / qt6ct)",
+  "category": "apps",
+  "binaries": [
+    "qt6ct",
+    "qt5ct"
+  ],
+  "output": "qt6ct.conf",
+  "comment": "#",
+  "manual": "Install the theme link, then choose Serpantinum as a custom palette in qt6ct or qt5ct. Qt6 is preferred when both configuration directories exist.",
+  "install": {
+    "root": "config",
+    "file": "qt6ct/colors/serpantinum.conf"
+  }
+}

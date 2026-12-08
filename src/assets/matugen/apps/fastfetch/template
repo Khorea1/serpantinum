@@ -1,0 +1,42 @@
+{
+  "logo": {
+    "type": "small",
+    "color": {
+      "1": "{{colors.primary.default.hex}}",
+      "2": "{{colors.tertiary.default.hex}}",
+      "3": "{{colors.secondary.default.hex}}"
+    }
+  },
+  "display": {
+    "separator": "  ",
+    "color": {
+      "separator": "{{colors.on_surface.default.hex}}"
+    }
+  },
+  "modules": [
+    "break",
+    "title",
+    "break",
+    {
+      "type": "os",
+      "keyColor": "{{colors.primary.default.hex}}"
+    },
+    {
+      "type": "cpu",
+      "keyColor": "{{colors.tertiary.default.hex}}"
+    },
+    {
+      "type": "memory",
+      "keyColor": "{{colors.secondary.default.hex}}"
+    },
+    {
+      "type": "shell",
+      "keyColor": "{{colors.inverse_primary.default.hex}}"
+    },
+    "break",
+    {
+      "type": "colors",
+      "symbol": "circle"
+    }
+  ]
+}

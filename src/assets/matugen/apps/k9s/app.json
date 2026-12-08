@@ -1,0 +1,14 @@
+{
+  "name": "k9s",
+  "category": "tools",
+  "binaries": [
+    "k9s"
+  ],
+  "output": "k9s.yaml",
+  "comment": "#",
+  "manual": "Install the skin link, then set skin: serpantinum in k9s config.",
+  "install": {
+    "root": "config",
+    "file": "k9s/skins/serpantinum.yaml"
+  }
+}

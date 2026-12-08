@@ -1,0 +1,16 @@
+{
+  "name": "Sublime Text",
+  "category": "editors",
+  "binaries": [
+    "subl",
+    "sublime_text"
+  ],
+  "output": "Serpantinum.sublime-color-scheme",
+  "comment": "",
+  "manual": "Install the link and select Serpantinum in the color scheme selector.",
+  "install": {
+    "root": "config",
+    "file": "sublime-text/Packages/User/Serpantinum.sublime-color-scheme"
+  },
+  "format": "json"
+}

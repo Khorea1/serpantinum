@@ -1,0 +1,10 @@
+{
+  "name": "Alacritty",
+  "category": "terminals",
+  "binaries": [
+    "alacritty"
+  ],
+  "output": "alacritty.toml",
+  "comment": "#",
+  "manual": "[general] import = [\"{path}\"]"
+}

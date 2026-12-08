@@ -1,0 +1,14 @@
+{
+  "name": "Vicinae",
+  "category": "launchers",
+  "binaries": [
+    "vicinae"
+  ],
+  "output": "vicinae.toml",
+  "comment": "#",
+  "manual": "Install the theme file in vicinae/themes/serpantinum.toml under XDG_DATA_HOME and select Serpantinum.",
+  "install": {
+    "root": "data",
+    "file": "vicinae/themes/serpantinum.toml"
+  }
+}

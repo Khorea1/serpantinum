@@ -1,0 +1,15 @@
+{
+  "name": "tmux",
+  "category": "tools",
+  "binaries": [
+    "tmux"
+  ],
+  "output": "tmux.conf",
+  "comment": "#",
+  "manual": "source-file {path}",
+  "link": {
+    "file": "tmux/tmux.conf",
+    "line": "source-file {path}",
+    "position": "end"
+  }
+}

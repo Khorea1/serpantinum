@@ -1,0 +1,9 @@
+{
+  "name": "GTK 3 / 4",
+  "category": "apps",
+  "binaries": [],
+  "output": "gtk.css",
+  "comment": "/* */",
+  "manual": "Choose your existing GTK 3 or GTK 4 configuration directory under XDG_CONFIG_HOME. An owned CSS import is added to gtk.css; restart applications. Other GTK versions can be integrated manually.",
+  "profile": "gtk"
+}

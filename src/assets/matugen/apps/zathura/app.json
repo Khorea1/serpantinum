@@ -1,0 +1,15 @@
+{
+  "name": "Zathura",
+  "category": "apps",
+  "binaries": [
+    "zathura"
+  ],
+  "output": "zathura.conf",
+  "comment": "#",
+  "manual": "include {path}",
+  "link": {
+    "file": "zathura/zathurarc",
+    "line": "include {path}",
+    "position": "end"
+  }
+}

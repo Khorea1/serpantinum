@@ -1,0 +1,14 @@
+{
+  "name": "Cava",
+  "category": "tools",
+  "binaries": [
+    "cava"
+  ],
+  "output": "cava.ini",
+  "comment": "#",
+  "manual": "Install the theme file in cava/themes/serpantinum and set theme = serpantinum under [color].",
+  "install": {
+    "root": "config",
+    "file": "cava/themes/serpantinum"
+  }
+}

@@ -4,6 +4,7 @@ import QtQuick.Controls
 import Quickshell
 import "../"
 import "../reusables"
+import "NotificationStyle.js" as Styles
 
 Rectangle {
     id: typeRoot
@@ -28,7 +29,17 @@ Rectangle {
     readonly property bool isHovered: cardHover.containsMouse || cardHover.pressed || isDragging
     readonly property bool isPopup: delegateWrapper && delegateWrapper.isPopupContext ? true : false
 
-    property color accentColor: urgency === 2 ? ThemeBackend.red : ThemeBackend.blue
+    property string styleType: "default"
+    readonly property string cardStyle: Styles.resolve(Config.getSetting("notifications", {}), styleType)
+    readonly property bool isMaterial: cardStyle === "material"
+    readonly property bool isChristmas: cardStyle === "christmas"
+    readonly property var styleMetrics: Styles.metrics(cardStyle)
+    readonly property real cardRadius: s(styleMetrics.radius)
+    readonly property real cardPadding: s(styleMetrics.padding)
+    readonly property real iconRadius: s(styleMetrics.iconRadius)
+    readonly property real iconSize: s(styleMetrics.iconSize)
+
+    property color accentColor: urgency === 2 ? ThemeBackend.red : (isMaterial ? ThemeBackend.mauve : (isChristmas ? ThemeBackend.green : ThemeBackend.blue))
 
     // ─── Matugen-driven title color ─────────────────────────────────────
     // Picks a color from the current matugen palette, deterministically
@@ -384,7 +395,7 @@ Rectangle {
         anchors.fill: parent
         anchors.topMargin: s(1.5) + Math.max(0, typeRoot.dragY * 0.4)
         anchors.bottomMargin: -(s(1.5) + Math.max(0, typeRoot.dragY * 0.4))
-        radius: 0
+        radius: typeRoot.cardRadius
         color: Qt.rgba(0, 0, 0, 0.08 + Math.min(0.04, Math.max(0, typeRoot.dragY / s(3.5)) * 0.04))
         scale: visualItem.scale
         opacity: visualItem.opacity
@@ -409,7 +420,7 @@ Rectangle {
         text: typeRoot.fullSummary
     }
 
-    readonly property real availableTopWidth: Math.max(0, cardContent.width - (typeRoot.showIcon ? s(50) : 0))
+    readonly property real availableTopWidth: Math.max(0, cardContent.width - (typeRoot.showIcon ? typeRoot.iconSize + s(18) : 0))
     readonly property real expandBtnSpace: (typeRoot.canExpand ? s(22) + s(6) : 0)
     readonly property real dotSpace: s(14)
     readonly property bool timeOnNextRowCollapsed: (collapsedSummaryMetrics.width + dotSpace + timeMetrics.width + expandBtnSpace) > availableTopWidth
@@ -434,11 +445,14 @@ Rectangle {
     Rectangle {
         id: visualItem
         anchors.fill: parent
-        radius: 0
+        radius: typeRoot.cardRadius
         clip: true
-        implicitHeight: cardContent.implicitHeight + s(14)
+        implicitHeight: cardContent.implicitHeight + 2 * typeRoot.cardPadding
 
-        property color baseColor: typeRoot.readState === false ? Qt.lighter(ThemeBackend.mantle, 1.15) : ThemeBackend.mantle
+        property color styleSurface: typeRoot.isMaterial ? ThemeBackend.surface0 : (typeRoot.isChristmas ? Qt.tint(ThemeBackend.mantle, Qt.alpha(ThemeBackend.green, 0.10)) : ThemeBackend.mantle)
+        property color baseColor: typeRoot.readState === false ? Qt.lighter(styleSurface, 1.15) : styleSurface
+        border.width: typeRoot.cardStyle === "classic" ? 0 : s(1)
+        border.color: typeRoot.urgency === 2 ? ThemeBackend.red : Qt.alpha(typeRoot.isChristmas ? ThemeBackend.green : typeRoot.accentColor, 0.55)
         color: (cardHover.pressed && !cardHover.draggingH && !cardHover.draggingV) ? Qt.darker(baseColor, 1.1) : (cardHover.containsMouse && !cardHover.draggingH && !cardHover.draggingV ? Qt.lighter(baseColor, 1.08) : baseColor)
 
         scale: (cardHover.pressed && !cardHover.draggingH && !cardHover.draggingV) ? 0.98 : 1.0
@@ -480,15 +494,16 @@ Rectangle {
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: visualItem.radius + s(1)
+                height: s(1)
+                anchors.leftMargin: typeRoot.cardRadius
+                anchors.rightMargin: typeRoot.cardRadius
                 radius: 0
                 color: Qt.rgba(ThemeBackend.red.r, ThemeBackend.red.g, ThemeBackend.red.b, 0.7)
             }
 
             Rectangle {
                 anchors.fill: parent
-                anchors.topMargin: visualItem.radius
-                radius: 0
+                radius: typeRoot.cardRadius
                 color: "transparent"
                 border.width: s(1)
                 border.color: Qt.rgba(ThemeBackend.red.r, ThemeBackend.red.g, ThemeBackend.red.b, 0.15)
@@ -500,12 +515,42 @@ Rectangle {
             anchors.fill: parent
         }
 
+        // Decorations are non-interactive and independent of the notification payload.
+        Rectangle {
+            visible: typeRoot.isMaterial
+            anchors.left: parent.left
+            anchors.leftMargin: s(3)
+            anchors.verticalCenter: parent.verticalCenter
+            width: s(3)
+            height: Math.max(0, parent.height - 2 * typeRoot.cardPadding)
+            radius: width / 2
+            color: typeRoot.accentColor
+        }
+
+        Row {
+            visible: typeRoot.isChristmas
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.top
+            anchors.topMargin: s(4)
+            spacing: s(4)
+            Repeater {
+                model: 7
+                Rectangle {
+                    required property int index
+                    width: s(3)
+                    height: width
+                    radius: width / 2
+                    color: typeRoot.urgency === 2 ? ThemeBackend.red : [ThemeBackend.green, ThemeBackend.red, ThemeBackend.yellow][index % 3]
+                }
+            }
+        }
+
         ColumnLayout {
             id: cardContent
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.margins: s(7)
+            anchors.margins: typeRoot.cardPadding
             spacing: s(3)
 
             RowLayout {
@@ -515,24 +560,24 @@ Rectangle {
 
                 Item {
                     Layout.alignment: Qt.AlignTop
-                    Layout.preferredWidth: typeRoot.showIcon ? s(32) : 0
-                    Layout.preferredHeight: typeRoot.showIcon ? s(32) : 0
+                    Layout.preferredWidth: typeRoot.showIcon ? typeRoot.iconSize : 0
+                    Layout.preferredHeight: typeRoot.showIcon ? typeRoot.iconSize : 0
                     visible: typeRoot.showIcon
 
-                    readonly property real boxRadius: 0
+                    readonly property real boxRadius: typeRoot.iconRadius
                     readonly property real boxPadding: s(4)
 
                     Rectangle {
                         anchors.fill: parent
                         anchors.topMargin: s(1.5)
                         anchors.bottomMargin: -s(1.5)
-                        radius: 0
+                        radius: typeRoot.iconRadius
                         color: Qt.rgba(0, 0, 0, 0.12)
                     }
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: 0
+                        radius: typeRoot.iconRadius
                         color: typeRoot.urgency === 2 ? Qt.tint(ThemeBackend.surface1, Qt.rgba(ThemeBackend.red.r, ThemeBackend.red.g, ThemeBackend.red.b, 0.10)) : ThemeBackend.surface1
 
                         Behavior on color { ColorAnimation { duration: 200 } }
@@ -542,7 +587,7 @@ Rectangle {
                         id: iconContainer
                         anchors.fill: parent
                         anchors.margins: parent.boxPadding
-                        radius: 0
+                        radius: typeRoot.iconRadius
                         color: "transparent"
                         clip: true
                     }
@@ -582,7 +627,7 @@ Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
                             width: s(6)
                             height: s(6)
-                            radius: 0
+                            radius: typeRoot.cardStyle === "classic" ? 0 : width / 2
                             color: typeRoot.accentColor
                             visible: typeRoot.readState === false
                             opacity: (!typeRoot.timeOnNextRowCollapsed) ? Math.max(0.0, 1.0 - typeRoot.expandProgress * 3.0) : 0.0

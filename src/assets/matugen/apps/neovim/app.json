@@ -1,0 +1,14 @@
+{
+  "name": "Neovim (native Lua)",
+  "category": "editors",
+  "binaries": [
+    "nvim"
+  ],
+  "output": "serpantinum.lua",
+  "comment": "--",
+  "manual": "Install the theme file and run :colorscheme serpantinum.",
+  "install": {
+    "root": "config",
+    "file": "nvim/colors/serpantinum.lua"
+  }
+}

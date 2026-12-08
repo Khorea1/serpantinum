@@ -1,0 +1,14 @@
+{
+  "name": "Kakoune",
+  "category": "editors",
+  "binaries": [
+    "kak"
+  ],
+  "output": "serpantinum.kak",
+  "comment": "#",
+  "manual": "Install the theme link, then run colorscheme serpantinum or add it to kakrc.",
+  "install": {
+    "root": "config",
+    "file": "kak/colors/serpantinum.kak"
+  }
+}

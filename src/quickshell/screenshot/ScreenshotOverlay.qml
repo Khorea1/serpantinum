@@ -27,7 +27,8 @@ PanelWindow {
     // Take the shot as soon as the region drag ends, instead of requiring a
     // second click on the toolbar shutter. Off by default.
     property var generalSettings: Config.getSetting("general", { "screenshotCaptureOnRelease": false })
-    readonly property bool captureOnRelease: generalSettings && generalSettings.screenshotCaptureOnRelease === true
+    property string selectionMode: "default"
+    readonly property bool captureOnRelease: selectionMode === "quick" || (selectionMode === "default" && !isEditMode && generalSettings && generalSettings.screenshotCaptureOnRelease === true)
 
     Connections {
         target: Config
@@ -77,7 +78,7 @@ PanelWindow {
 
         function toggle(img: string, editMode: string, audioPrefs: string, cGeom: string, cGeomVideo: string, cMode: string, cBackend: string, targetMon: string): void {
             if (root.isActive) {
-                if (img && img !== "") Quickshell.execDetached(["bash", "-c", "rm -f " + img]);
+                if (img && img !== "") Quickshell.execDetached(["rm", "-f", "--", img]);
                 root.deactivate();
             } else {
                 root.activate(img, editMode, audioPrefs, cGeom, cGeomVideo, cMode, cBackend, targetMon);
@@ -88,14 +89,40 @@ PanelWindow {
             root.activate(img, editMode, audioPrefs, cGeom, cGeomVideo, cMode, cBackend, targetMon);
         }
 
+        function openSelector(img: string, editMode: string, audioPrefs: string, cGeom: string, cGeomVideo: string, cMode: string, cBackend: string, targetMon: string, mode: string): void {
+            if (root.isActive || refreezeProcess.running || captureTimer.running || (PickWindowController.isVisible && PickWindowController.captureMode)) {
+                if (img !== "") Quickshell.execDetached(["rm", "-f", "--", img]);
+                return;
+            }
+            root.activate(img, editMode, audioPrefs, cGeom, cGeomVideo, cMode, cBackend, targetMon, mode);
+        }
+
+        function openWindowPicker(): void {
+            if (root.isActive || refreezeProcess.running || captureTimer.running || PickWindowController.captureMode) return;
+            ShellRouter.handleOverlay("open", "pickwindow", "", null, true);
+        }
+
         function deactivate(): void {
             root.deactivate();
         }
     }
 
     onIsActiveChanged: {
-        if (!root.isActive) {
-            if (root.freezeImg !== "") Quickshell.execDetached(["bash", "-c", "rm -f " + root.freezeImg]);
+        if (root.isActive) {
+            root.grabKeyboardFocus();
+            Qt.callLater(root.grabKeyboardFocus);
+        } else {
+            if (root.freezeImg !== "") Quickshell.execDetached(["rm", "-f", "--", root.freezeImg]);
+        }
+    }
+
+    function grabKeyboardFocus() {
+        if (!root.isActive) return;
+        if (typeof root.requestActivate === "function") {
+            root.requestActivate();
+        }
+        if (root.contentItem) {
+            root.contentItem.forceActiveFocus();
         }
     }
 
@@ -104,11 +131,14 @@ PanelWindow {
         property string targetFile: ""
         command: (root.screen && root.screen.name) ? ["grim", "-o", root.screen.name, "-l", "0", targetFile] : ["grim", "-l", "0", targetFile]
         onExited: (exitCode) => {
-            if (exitCode === 0) {
+            if (exitCode === 0 && root.isActive && !root.isVideoMode) {
                 if (root.freezeImg !== "" && root.freezeImg !== targetFile) {
-                    Quickshell.execDetached(["bash", "-c", "rm -f " + root.freezeImg]);
+                    Quickshell.execDetached(["rm", "-f", "--", root.freezeImg]);
                 }
                 root.freezeImg = targetFile;
+            } else {
+                Quickshell.execDetached(["rm", "-f", "--", targetFile]);
+                if (root.isActive && !root.isVideoMode) root.deactivate();
             }
             root.isRefreezing = false;
             Qt.callLater(() => {
@@ -122,6 +152,7 @@ PanelWindow {
         interval: 100
         repeat: false
         onTriggered: {
+            if (refreezeProcess.running) return;
             let nextFreeze = Caching.getRunDir("screenshot") + "/freeze_" + Date.now() + ".png";
             refreezeProcess.targetFile = nextFreeze;
             refreezeProcess.running = true;
@@ -145,7 +176,7 @@ PanelWindow {
     property real vidEndY: 0
     property bool vidHasSelection: false
 
-    function activate(img, editMode, audioPrefs, cGeom, cGeomVideo, cMode, cBackend, targetMon) {
+    function activate(img, editMode, audioPrefs, cGeom, cGeomVideo, cMode, cBackend, targetMon, mode) {
         root.targetMonitorName = (targetMon !== undefined && targetMon !== null) ? String(targetMon) : "";
         let resolved = null;
         if (root.targetMonitorName !== "") {
@@ -156,8 +187,16 @@ PanelWindow {
                 }
             }
         }
+        if (!resolved && root.targetMonitorName !== "") {
+            if (img) Quickshell.execDetached(["rm", "-f", "--", img]);
+            return;
+        }
         if (!resolved) {
             resolved = Quickshell.cursorScreen ?? (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null);
+        }
+        if (!resolved) {
+            if (img) Quickshell.execDetached(["rm", "-f", "--", img]);
+            return;
         }
         root.screen = resolved;
 
@@ -165,6 +204,7 @@ PanelWindow {
         root.animateChanges = false;
         root.isRefreezing = false;
         root.isEditMode = (editMode === "true");
+        root.selectionMode = mode || "default";
 
         let aParts = (audioPrefs || "").split(",");
         let dVol = aParts[0] !== undefined && aParts[0] !== "" ? aParts[0] : "1.0";
@@ -184,7 +224,7 @@ PanelWindow {
         root.videoBackend = (cBackend === "wf-recorder") ? "wf-recorder" : "gpu-screen-recorder";
 
         if (root.isVideoMode) {
-            if (img && img !== "") Quickshell.execDetached(["bash", "-c", "rm -f " + img]);
+            if (img && img !== "") Quickshell.execDetached(["rm", "-f", "--", img]);
             root.freezeImg = "";
         } else {
             root.freezeImg = img || "";
@@ -195,12 +235,13 @@ PanelWindow {
 
         let cGeomStr = cGeom || "";
         let imgParts = cGeomStr.trim() !== "" ? cGeomStr.trim().split(",") : [];
-        root.imgHasSelection = imgParts.length === 4 && parseFloat(imgParts[2]) > 10;
+        root.imgHasSelection = imgParts.length === 4 && imgParts.every(v => Number.isFinite(Number(v))) && Number(imgParts[2]) > 10 && Number(imgParts[3]) > 10;
         if (root.imgHasSelection) {
-            root.imgStartX = parseFloat(imgParts[0]);
-            root.imgStartY = parseFloat(imgParts[1]);
-            root.imgEndX = root.imgStartX + parseFloat(imgParts[2]);
-            root.imgEndY = root.imgStartY + parseFloat(imgParts[3]);
+            root.imgStartX = Math.max(0, Math.min(screenW, Number(imgParts[0])));
+            root.imgStartY = Math.max(0, Math.min(screenH, Number(imgParts[1])));
+            root.imgEndX = Math.min(screenW, root.imgStartX + Number(imgParts[2]));
+            root.imgEndY = Math.min(screenH, root.imgStartY + Number(imgParts[3]));
+            root.imgHasSelection = root.imgEndX - root.imgStartX > 10 && root.imgEndY - root.imgStartY > 10;
         } else {
             root.imgStartX = 0; root.imgStartY = 0; root.imgEndX = 0; root.imgEndY = 0;
         }
@@ -248,11 +289,13 @@ PanelWindow {
         refreezeProcess.running = false;
         root.isRefreezing = false;
         root.animateChanges = false;
-        if (root.freezeImg !== "") Quickshell.execDetached(["bash", "-c", "rm -f " + root.freezeImg]);
+        if (root.freezeImg !== "") Quickshell.execDetached(["rm", "-f", "--", root.freezeImg]);
         root.freezeImg = "";
         root.isActive = false;
         root.showQrPopup = false;
         root.isScanningQr = false;
+        qrWaitTimer.stop();
+        qrReaderProcess.running = false;
         root.hasSelection = false;
         root.isSelecting = false;
         root.isMaximized = false;
@@ -275,7 +318,7 @@ PanelWindow {
             root.preEndY = root.endY;
 
             if (root.freezeImg !== "") {
-                Quickshell.execDetached(["bash", "-c", "rm -f " + root.freezeImg]);
+                Quickshell.execDetached(["rm", "-f", "--", root.freezeImg]);
                 root.freezeImg = "";
             }
 
@@ -431,6 +474,8 @@ PanelWindow {
     property real selW: Math.abs(endX - startX)
     property real selH: Math.abs(endY - startY)
 
+    readonly property string cropSpec: [selX, selY, selW, selH, width, height].join(",")
+    readonly property bool photoReady: isActive && !isVideoMode && !isRefreezing && freezeImg !== "" && freezeBackground.status === Image.Ready && hasSelection && !isSelecting
     property string geometryString: `${Math.round(selX + (screen ? screen.x : 0))},${Math.round(selY + (screen ? screen.y : 0))} ${Math.round(selW)}x${Math.round(selH)}`
     property int interactionMode: 0
     property real anchorX: 0; property real anchorY: 0
@@ -483,6 +528,10 @@ PanelWindow {
 
     Shortcut { sequence: "Escape"; onActivated: root.deactivate() }
     Shortcut { sequence: "Return"; onActivated: { if (root.hasSelection) root.executeCapture(root.isEditMode && !root.isVideoMode, root.isVideoMode) } }
+    Shortcut { sequence: "Ctrl+C"; enabled: root.photoReady; onActivated: root.executeCapture(false, false, "--copy-only") }
+    Shortcut { sequence: "Ctrl+S"; enabled: root.photoReady; onActivated: root.executeCapture(false, false, "--save-only") }
+    Shortcut { sequence: "O"; enabled: root.photoReady; onActivated: root.executeCapture(false, false, "--ocr") }
+    Shortcut { sequence: "E"; enabled: root.photoReady; onActivated: root.executeCapture(true, false) }
     Shortcut { sequence: "Tab"; onActivated: root.isVideoMode = !root.isVideoMode }
     Shortcut { sequence: "Left"; onActivated: root.isVideoMode = false }
     Shortcut { sequence: "Right"; onActivated: root.isVideoMode = true }
@@ -518,7 +567,7 @@ PanelWindow {
         source: root.freezeImg !== "" ? ("file://" + root.freezeImg) : ""
         asynchronous: false
         cache: false
-        fillMode: Image.PreserveAspectCrop
+        fillMode: Image.Stretch
 
         opacity: (!root.isVideoMode && !root.isRefreezing && root.freezeImg !== "") ? 1.0 : 0.0
         Behavior on opacity {
@@ -592,6 +641,22 @@ PanelWindow {
         }
 
         Repeater {
+            model: 8
+            delegate: Rectangle {
+                required property int index
+                readonly property var points: [[0,0], [0.5,0], [1,0], [0,0.5], [1,0.5], [0,1], [0.5,1], [1,1]]
+                width: s(8); height: width; radius: width / 2
+                x: root.selX + points[index][0] * root.selW - width / 2
+                y: root.selY + points[index][1] * root.selH - height / 2
+                color: ThemeBackend.mauve
+                border.color: ThemeBackend.crust
+                border.width: 1
+                z: 7
+                visible: root.photoReady
+            }
+        }
+
+        Repeater {
             model: qrModel
             delegate: Rectangle {
                 opacity: (root.showQrPopup && model.qSuccess && model.qW > 0) ? 1.0 : 0.0
@@ -620,7 +685,7 @@ PanelWindow {
             function getInteractionMode(mx, my, mods) {
                 if (!root.hasSelection) return 1;
                 if (mods & Qt.ShiftModifier) return 2;
-                let margin = s(24);
+                let margin = Math.min(s(12), root.selW / 3, root.selH / 3);
                 let onLeftLine = Math.abs(mx - root.selX) <= margin;
                 let onRightLine = Math.abs(mx - (root.selX + root.selW)) <= margin;
                 let onTopLine = Math.abs(my - root.selY) <= margin;
@@ -628,14 +693,15 @@ PanelWindow {
                 let widthCheck = mx >= (root.selX - margin) && mx <= (root.selX + root.selW + margin);
                 let heightCheck = my >= (root.selY - margin) && my <= (root.selY + root.selH + margin);
 
-                if (onTopLine && onLeftLine) return 3;
-                if (onTopLine && onRightLine) return 5;
-                if (onBottomLine && onLeftLine) return 8;
-                if (onBottomLine && onRightLine) return 10;
+                if (onTopLine && onLeftLine && widthCheck && heightCheck) return 3;
+                if (onTopLine && onRightLine && widthCheck && heightCheck) return 5;
+                if (onBottomLine && onLeftLine && widthCheck && heightCheck) return 8;
+                if (onBottomLine && onRightLine && widthCheck && heightCheck) return 10;
                 if (onTopLine && widthCheck) return 4;
                 if (onBottomLine && widthCheck) return 9;
                 if (onLeftLine && heightCheck) return 6;
                 if (onRightLine && heightCheck) return 7;
+                if (mx > root.selX && mx < root.selX + root.selW && my > root.selY && my < root.selY + root.selH) return 2;
                 return 1;
             }
 
@@ -1192,6 +1258,19 @@ PanelWindow {
 
                 AnimWrap {
                     isShown: !root.isVideoMode; contentWidth: s(36)
+                    IconButton {
+                        size: s(36); cornerRadius: ThemeBackend.borderRadius
+                        buttonIcon: "󱄽"; iconFontSize: s(18)
+                        accentColor: root.selectionMode === "ocr" ? ThemeBackend.mauve : ThemeBackend.surface0
+                        textColor: root.selectionMode === "ocr" ? ThemeBackend.crust : ThemeBackend.text
+                        enabled: root.photoReady
+                        Accessible.name: I18n.t("screenshot.ocr_action")
+                        onClicked: root.executeCapture(false, false, "--ocr")
+                    }
+                }
+
+                AnimWrap {
+                    isShown: !root.isVideoMode; contentWidth: s(36)
                     IconButton { size: s(36); cornerRadius: ThemeBackend.borderRadius; buttonIcon: "⿻"; iconFontSize: s(18); accentColor: ThemeBackend.surface0; textColor: ThemeBackend.text; onClicked: root.performQrScan() }
                 }
 
@@ -1277,7 +1356,7 @@ PanelWindow {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.executeCapture(false, root.isVideoMode)
+                        onClicked: root.executeCapture(root.isEditMode && !root.isVideoMode, root.isVideoMode)
                     }
                 }
 
@@ -1403,6 +1482,7 @@ PanelWindow {
             let res = qrReaderProcess.accumulated.trim();
             qrReaderProcess.accumulated = "";
             root.isScanningQr = false;
+            if (!root.isActive) return;
             qrModel.clear();
 
             if (exitCode !== 0 || res === "") {
@@ -1432,11 +1512,12 @@ PanelWindow {
                 let coords = coordStr.split(',');
 
                 if (coords.length === 4 && !isNaN(parseInt(coords[0]))) {
-                    let dpr = Screen.devicePixelRatio || 1.0;
-                    let x = parseInt(coords[0]) / dpr;
-                    let y = parseInt(coords[1]) / dpr;
-                    let w = parseInt(coords[2]) / dpr;
-                    let h = parseInt(coords[3]) / dpr;
+                    let scaleX = freezeBackground.sourceSize.width / root.width || 1.0;
+                    let scaleY = freezeBackground.sourceSize.height / root.height || 1.0;
+                    let x = parseInt(coords[0]) / scaleX;
+                    let y = parseInt(coords[1]) / scaleY;
+                    let w = parseInt(coords[2]) / scaleX;
+                    let h = parseInt(coords[3]) / scaleY;
 
                     let successState = !(actualText === "NOT_FOUND" || actualText.startsWith("ERROR:"));
                     if (successState) anySuccess = true;
@@ -1503,38 +1584,46 @@ PanelWindow {
     }
 
     function performQrScan() {
+        if (!root.photoReady) return;
         Quickshell.execDetached(["bash", "-c", "rm -f " + Caching.getRunDir("screenshot") + "/qr_result"]);
         root.isScanningQr = true; root.showQrPopup = false; qrModel.clear();
-        let cmd = `bash ${Caching.serpantinumDir}/scripts/screenshot.sh --geometry "${root.geometryString}" --scan-qr`;
-        Quickshell.execDetached(["bash", "-c", cmd]);
+        Quickshell.execDetached(["bash", Caching.serpantinumDir + "/scripts/screenshot.sh", "--frozen", root.freezeImg, "--crop", root.cropSpec, "--scan-qr"]);
         qrWaitTimer.start();
     }   
 
     Timer {
         id: captureTimer
-        property string pendingCmd: ""
+        property var pendingCmd: []
         interval: 200
         repeat: false
         onTriggered: {
-            Quickshell.execDetached(["bash", "-c", pendingCmd]);
+            Quickshell.execDetached(pendingCmd);
         }
     }
 
-    function executeCapture(openEditor, isRecord) {
-        let cmd = `bash ${Caching.serpantinumDir}/scripts/screenshot.sh --geometry "${root.geometryString}"`;
+    function executeCapture(openEditor, isRecord, deliveryMode) {
+        if (!root.isActive || !root.hasSelection || root.isSelecting || root.selW <= 0 || root.selH <= 0) return;
+        let cmd = ["bash", Caching.serpantinumDir + "/scripts/screenshot.sh"];
         if (isRecord) {
-            if (root.targetMonitorName !== "") cmd += ` --monitor "${root.targetMonitorName}"`;
-            cmd += " --record";
-            cmd += ` --backend "${root.videoBackend}"`;
-            cmd += ` --desk-vol ${root.deskVol} --desk-mute ${root.deskMute}`;
-            cmd += ` --mic-vol ${root.micVol} --mic-mute ${root.micMute}`;
-            if (root.micDevice !== "") cmd += ` --mic-dev "${root.micDevice}"`;
+            cmd.push("--geometry", root.geometryString, "--record", "--backend", root.videoBackend,
+                     "--desk-vol", String(root.deskVol), "--desk-mute", String(root.deskMute),
+                     "--mic-vol", String(root.micVol), "--mic-mute", String(root.micMute));
+            if (root.targetMonitorName !== "") cmd.push("--monitor", root.targetMonitorName);
+            if (root.micDevice !== "") cmd.push("--mic-dev", root.micDevice);
+            captureTimer.pendingCmd = cmd;
+            captureTimer.start();
+        } else {
+            if (!root.photoReady) return;
+            cmd.push("--frozen", root.freezeImg, "--crop", root.cropSpec);
+            if (openEditor) cmd.push("--edit");
+            if (deliveryMode) cmd.push(deliveryMode);
+            else if (root.selectionMode === "ocr" && !openEditor) cmd.push("--ocr");
+            // Transfer frame ownership before deactivation so cleanup cannot
+            // remove it before the detached crop process reads it.
+            root.freezeImg = "";
+            Quickshell.execDetached(cmd);
         }
-        if (openEditor) cmd += " --edit";
-
-        captureTimer.pendingCmd = cmd;
         root.animateChanges = false;
-        captureTimer.start();
         root.deactivate();
     }
 }

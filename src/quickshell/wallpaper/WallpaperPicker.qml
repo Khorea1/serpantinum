@@ -8,6 +8,7 @@ import Quickshell
 import Quickshell.Io
 import "../"
 import "../reusables"
+import "PickerLayout.js" as PickerLayout
 
 Item {
     id: window
@@ -49,6 +50,42 @@ Item {
 
     property bool isAnchorScrolling: false
     property bool _silentFilterChange: false
+
+    // Read on opening so changing settings cannot interrupt an ongoing apply.
+    property string pickerStyle: "classic"
+    readonly property bool isClassic: pickerStyle === "classic"
+    readonly property bool isGallery: pickerStyle === "gallery"
+    readonly property var view: isClassic ? classicView : alternateView
+
+    function refreshPickerStyle() {
+        let next = PickerLayout.style(Config.getSetting("wallpaperPicker.style", "classic"));
+        if (next === pickerStyle || !classicView || !alternateView) return;
+        let previous = view.currentIndex;
+        window.resetPreviewPlayer();
+        let changing = window.isModelChanging;
+        window.isModelChanging = true;
+        pickerStyle = next;
+        if (displayModel.count > 0) {
+            view.forceLayout();
+            view.currentIndex = Math.max(0, Math.min(previous, displayModel.count - 1));
+            window.centerSelection(view.currentIndex);
+        }
+        window.isModelChanging = changing;
+    }
+
+    function centerSelection(index) {
+        if (index < 0 || index >= displayModel.count) return;
+        view.positionViewAtIndex(index, isClassic ? ListView.Center : GridView.Center);
+    }
+
+    function applySelection() {
+        if (window.isScrollingBlocked || window.isApplying) return;
+        let index = view.currentIndex;
+        if (index >= 0 && index < displayModel.count) {
+            let item = displayModel.get(index);
+            if (item && item.fileName) window.applyWallpaper(String(item.fileName), !!item.isVideo);
+        }
+    }
 
     property var configSettings: Config.rawSettings
     property string srcDir: {
@@ -178,22 +215,15 @@ Item {
             window.isDownloadingWallpaper = false;
             if (exitCode === 0) {
                 window.setWallpaperOnMonitors(targetDestFile, targetTransition);
-                if (typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
-                    Matugen.generate(targetDestFile);
-                }
             }
         }
     }
 
-    Process {
-        id: videoSnapshotProcess
-        running: false
-        property string snapPath: Caching.getCacheDir("wallpaper") + "/current_wallpaper.png"
-
-        onExited: (exitCode) => {
-            if (typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
-                Matugen.generate(snapPath);
-            }
+    Connections {
+        target: Wallpaper
+        function onWallpaperChanged(screenName, path, transition) {
+            wallpaperHistoryReader.running = false;
+            wallpaperHistoryReader.running = true;
         }
     }
 
@@ -434,9 +464,6 @@ Item {
 
             if (alreadyExists) {
                 window.setWallpaperOnMonitors(destFile, randomTransition);
-                if (typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
-                    Matugen.generate(destFile);
-                }
             } else {
                 window.isDownloadingWallpaper = true;
                 window.currentDownloadName = safeFileName;
@@ -468,33 +495,7 @@ Item {
 
         let lookup = window.thumbLookup[safeFileName] || window.thumbLookup[window.getCleanBaseName(safeFileName)] || {};
         let finalPath = lookup.filePath || (window.srcDir + "/" + realFileName);
-        let posterPath = lookup.posterPath || "";
-
         window.setWallpaperOnMonitors(finalPath, randomTransition);
-
-        let isVid = isVideo || window.isVideoTarget(safeFileName) || finalPath.toLowerCase().match(/\.(mp4|mkv|mov|webm)$/) !== null;
-
-        if (isVid) {
-            if (posterPath && posterPath !== "") {
-                if (typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
-                    Matugen.generate(posterPath);
-                }
-            } else {
-                let snap = Caching.getCacheDir("wallpaper") + "/current_wallpaper.png";
-                videoSnapshotProcess.command = [
-                    "bash", "-c",
-                    "ffmpeg -y -hide_banner -loglevel error -ss 0.5 -i \"$1\" -frames:v 1 -q:v 2 \"$2\" 2>/dev/null || ffmpeg -y -hide_banner -loglevel error -i \"$1\" -frames:v 1 -q:v 2 \"$2\" 2>/dev/null",
-                    "_",
-                    finalPath,
-                    snap
-                ];
-                videoSnapshotProcess.running = true;
-            }
-        } else {
-            if (typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
-                Matugen.generate(finalPath);
-            }
-        }
     }
 
     QtObject {
@@ -607,6 +608,7 @@ Item {
                 ]);
             }
         } else {
+            window.refreshPickerStyle();
             window.loadMonitors();
             window.refreshForDisplay();
             focusTimer.restart();
@@ -1050,7 +1052,17 @@ Item {
         let nextIdx = view.currentIndex + direction;
         if (nextIdx >= 0 && nextIdx < displayModel.count) {
             view.currentIndex = nextIdx;
+            if (!window.isClassic) alternateView.positionViewAtIndex(nextIdx, GridView.Contain);
         }
+    }
+
+    function stepVertical(direction) {
+        if (window.isClassic || window.isGallery || window.isScrollingBlocked || window.isApplying) return;
+        let next = PickerLayout.moveVertical(view.currentIndex, displayModel.count, alternateView.columns, direction);
+        if (next < 0) return;
+        window.initialFocusSet = true;
+        view.currentIndex = next;
+        alternateView.positionViewAtIndex(next, GridView.Contain);
     }
 
     function cycleFilter(direction) {
@@ -1298,7 +1310,7 @@ Item {
             view.currentIndex = indexToFocus;
             if (forceSnap) {
                 view.forceLayout();
-                view.positionViewAtIndex(indexToFocus, ListView.Center);
+                window.centerSelection(indexToFocus);
             }
 
             if (targetIndex !== -1 || cleanTarget === "") {
@@ -1327,15 +1339,12 @@ Item {
 
     Shortcut { sequence: "Left"; enabled: window.visible && !searchInput.hasFocus && !window.isScrollingBlocked && !window.isApplying; onActivated: window.stepToNextValidIndex(-1) }
     Shortcut { sequence: "Right"; enabled: window.visible && !searchInput.hasFocus && !window.isScrollingBlocked && !window.isApplying; onActivated: window.stepToNextValidIndex(1) }
+    Shortcut { sequence: "Up"; enabled: window.visible && window.pickerStyle === "grid" && !searchInput.hasFocus && !window.isScrollingBlocked && !window.isApplying; onActivated: window.stepVertical(-1) }
+    Shortcut { sequence: "Down"; enabled: window.visible && window.pickerStyle === "grid" && !searchInput.hasFocus && !window.isScrollingBlocked && !window.isApplying; onActivated: window.stepVertical(1) }
     Shortcut {
         sequence: "Return"
         enabled: window.visible && !searchInput.hasFocus && !window.isScrollingBlocked && !window.isApplying
-        onActivated: {
-            if (view.currentIndex >= 0 && view.currentIndex < displayModel.count) {
-                let item = displayModel.get(view.currentIndex);
-                if (item && item.fileName) window.applyWallpaper(String(item.fileName), !!item.isVideo);
-            }
-        }
+        onActivated: window.applySelection()
     }
     Shortcut { sequence: "Tab"; enabled: window.visible && !window.isApplying; onActivated: window.cycleFilter(1) }
     Shortcut { sequence: "Backtab"; enabled: window.visible && !window.isApplying; onActivated: window.cycleFilter(-1) }
@@ -1406,7 +1415,7 @@ Item {
             if (isFirstBatch) {
                 view.forceLayout();
                 view.currentIndex = 0;
-                view.positionViewAtIndex(0, ListView.Center);
+                window.centerSelection(0);
             }
         }
     }
@@ -1422,9 +1431,36 @@ Item {
         onStatusChanged: { if (status === FolderListModel.Ready) window.syncSearchModel() }
     }
 
+    function selectionChanged(currentIndex) {
+        window.isItemAnimating = true; itemAnimationTimer.restart();
+
+        if (window.currentFilter === "Search") {
+            if (!window.isModelChanging && window.hasSearched && window.searchIndexRestored) {
+                if (currentIndex >= 0 && currentIndex < displayModel.count) {
+                    let fname = displayModel.get(currentIndex).fileName;
+                    if (fname !== undefined && fname !== "") { window.lastSearchName = String(fname); searchState.lastName = String(fname); }
+                }
+            }
+        } else {
+            let localModes = ["All", "Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Pink", "Monochrome"];
+            if (!window.isModelChanging && !window.isFilterAnimating && !window.isAnchorScrolling && localModes.indexOf(window.currentFilter) !== -1) {
+                if (currentIndex >= 0 && currentIndex < displayModel.count) {
+                    let bucket = displayModel.get(currentIndex).bucket || "All";
+                    if (currentIndex === 0) bucket = "All";
+                    if (window.currentFilter !== bucket && localModes.indexOf(bucket) !== -1) {
+                        window._silentFilterChange = true;
+                        window.currentFilter = bucket;
+                        window._silentFilterChange = false;
+                    }
+                }
+            }
+        }
+    }
+
     ListView {
-        id: view
+        id: classicView
         anchors.fill: parent
+        visible: window.isClassic
         opacity: window.isReady ? 1.0 : 0.0
         anchors.margins: window.isReady ? 0 : window.s(40)
         Behavior on opacity { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
@@ -1440,33 +1476,9 @@ Item {
         preferredHighlightEnd: (width / 2) + ((window.itemWidth * 1.5 + window.s(4)) / 2) + window.selectedCenterOffset
 
         highlightMoveDuration: (window.isFilterAnimating || window.isModelChanging) ? 0 : 400
-        focus: true
+        focus: window.isClassic
 
-        onCurrentIndexChanged: {
-            window.isItemAnimating = true; itemAnimationTimer.restart();
-
-            if (window.currentFilter === "Search") {
-                if (!window.isModelChanging && window.hasSearched && window.searchIndexRestored) {
-                    if (currentIndex >= 0 && currentIndex < displayModel.count) {
-                        let fname = displayModel.get(currentIndex).fileName;
-                        if (fname !== undefined && fname !== "") { window.lastSearchName = String(fname); searchState.lastName = String(fname); }
-                    }
-                }
-            } else {
-                let localModes = ["All", "Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Pink", "Monochrome"];
-                if (!window.isModelChanging && !window.isFilterAnimating && !window.isAnchorScrolling && localModes.indexOf(window.currentFilter) !== -1) {
-                    if (currentIndex >= 0 && currentIndex < displayModel.count) {
-                        let bucket = displayModel.get(currentIndex).bucket || "All";
-                        if (currentIndex === 0) bucket = "All";
-                        if (window.currentFilter !== bucket && localModes.indexOf(bucket) !== -1) {
-                            window._silentFilterChange = true;
-                            window.currentFilter = bucket;
-                            window._silentFilterChange = false;
-                        }
-                    }
-                }
-            }
-        }
+        onCurrentIndexChanged: if (window.isClassic) window.selectionChanged(currentIndex)
 
         add: Transition {
             enabled: window.allowAddAnimation && !window.isModelChanging && !window.isFilterAnimating && !(window.currentFilter === "Search" && window.hasSearched && !window.isSearchPaused)
@@ -1497,9 +1509,9 @@ Item {
             NumberAnimation { properties: "x,y"; duration: 400; easing.type: Easing.OutCubic }
         }
 
-        header: Item { width: Math.max(0, (view.width / 2) - ((window.itemWidth * 1.5) / 2) + window.selectedCenterOffset) }
-        footer: Item { width: Math.max(0, (view.width / 2) - ((window.itemWidth * 1.5) / 2) - window.selectedCenterOffset) }
-        model: displayModel
+        header: Item { width: Math.max(0, (classicView.width / 2) - ((window.itemWidth * 1.5) / 2) + window.selectedCenterOffset) }
+        footer: Item { width: Math.max(0, (classicView.width / 2) - ((window.itemWidth * 1.5) / 2) - window.selectedCenterOffset) }
+        model: window.isClassic ? displayModel : null
 
         MouseArea {
             anchors.fill: parent; acceptedButtons: Qt.NoButton
@@ -1530,8 +1542,8 @@ Item {
                     }
                 }
                 window.updateVisibleCount();
-                if (view.currentIndex >= displayModel.count) {
-                    view.currentIndex = Math.max(0, displayModel.count - 1);
+                if (classicView.currentIndex >= displayModel.count) {
+                    classicView.currentIndex = Math.max(0, displayModel.count - 1);
                 }
                 for (let i = searchProxyModel.count - 1; i >= 0; i--) {
                     if (searchProxyModel.get(i).fileName === fn) {
@@ -1573,7 +1585,7 @@ Item {
             readonly property bool isFakeSelected: window.isScrollingBlocked && index === 0
             readonly property bool isVisuallyEnlarged: isCurrent || isFakeSelected
 
-            readonly property int dist: Math.abs(index - (window.isScrollingBlocked ? 0 : view.currentIndex))
+            readonly property int dist: Math.abs(index - (window.isScrollingBlocked ? 0 : classicView.currentIndex))
             readonly property real sideScale: Math.max(0.58, Math.pow(0.88, Math.max(0, dist - 1)))
             readonly property real sideOpacity: 1.0
 
@@ -1628,7 +1640,7 @@ Item {
                 id: skewedWrapper
                 anchors.centerIn: parent
 
-                readonly property real targetCenterIndex: window.isScrollingBlocked ? 0 : view.currentIndex
+                readonly property real targetCenterIndex: window.isScrollingBlocked ? 0 : classicView.currentIndex
                 anchors.horizontalCenterOffset: -(window.skewFactor * height) / 2
 
                 property real targetPadding: 0
@@ -1640,7 +1652,7 @@ Item {
 
                 MouseArea {
                     anchors.fill: parent; enabled: !window.isScrollingBlocked && !window.isApplying && !delegateRoot.isFailed
-                    onClicked: { window.initialFocusSet = true; view.currentIndex = index; window.applyWallpaper(delegateRoot.safeFileName, delegateRoot.isVideo); }
+                    onClicked: { window.initialFocusSet = true; classicView.currentIndex = index; window.applyWallpaper(delegateRoot.safeFileName, delegateRoot.isVideo); }
                 }
 
                 Item {
@@ -1749,6 +1761,176 @@ Item {
                         border.color: "transparent"
                     }
                 }
+            }
+        }
+    }
+
+
+    // The alternate views reuse the indexed thumbnails and the same apply path.
+    // Gallery uses a single-row horizontal strip with a larger selected preview.
+    Item {
+        id: alternateLayout
+        visible: !window.isClassic
+        anchors.fill: parent
+        anchors.topMargin: window.s(125)
+        anchors.bottomMargin: Math.min(window.s(24), window.height * 0.04)
+        anchors.leftMargin: Math.min(window.s(40), window.width * 0.04)
+        anchors.rightMargin: anchors.leftMargin
+        opacity: window.isReady ? 1 : 0
+
+        readonly property var selected: alternateView.currentItem
+        onSelectedChanged: {
+            if (globalPreviewPlayer.videoOutput === galleryVideo) window.resetPreviewPlayer();
+        }
+
+        Item {
+            id: galleryPreview
+            visible: window.isGallery
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: alternateView.top
+            anchors.bottomMargin: window.s(8)
+            clip: true
+
+            Image {
+                anchors.fill: parent
+                source: window.isGallery && alternateLayout.selected ? alternateLayout.selected.previewSource : ""
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+                sourceSize.width: Math.max(1, Math.ceil(width))
+                sourceSize.height: Math.max(1, Math.ceil(height))
+                visible: globalPreviewPlayer.videoOutput !== galleryVideo || globalPreviewPlayer.playbackState !== MediaPlayer.PlayingState
+            }
+            VideoOutput {
+                id: galleryVideo
+                anchors.fill: parent
+                fillMode: VideoOutput.PreserveAspectFit
+                visible: globalPreviewPlayer.videoOutput === galleryVideo && globalPreviewPlayer.playbackState === MediaPlayer.PlayingState
+            }
+            IconButton {
+                anchors.centerIn: parent
+                visible: window.isGallery && !!alternateLayout.selected && alternateLayout.selected.video
+                enabled: !window.isApplying && !window.isScrollingBlocked
+                size: window.s(50)
+                cornerRadius: ThemeBackend.borderRadius
+                buttonIcon: galleryVideo.visible ? "󰏤" : "󰐊"
+                iconFontSize: window.s(20)
+                accentColor: ThemeBackend.surface0
+                textColor: ThemeBackend.text
+                onClicked: {
+                    if (globalPreviewPlayer.videoOutput === galleryVideo) {
+                        window.resetPreviewPlayer();
+                    } else if (alternateLayout.selected) {
+                        window.resetPreviewPlayer();
+                        globalPreviewPlayer.videoOutput = galleryVideo;
+                        globalPreviewPlayer.source = alternateLayout.selected.videoSource;
+                        globalPreviewPlayer.play();
+                    }
+                }
+            }
+        }
+
+        GridView {
+            id: alternateView
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: actionRow.top
+            anchors.bottomMargin: window.s(8)
+            height: window.isGallery ? Math.min(window.s(120), Math.max(0, (actionRow.y - window.s(8)) * 0.30)) : Math.max(0, actionRow.y - window.s(8))
+            clip: true
+            model: window.isClassic ? null : displayModel
+            interactive: !window.isScrollingBlocked && !window.isApplying
+            keyNavigationEnabled: false
+            focus: !window.isClassic
+            flow: window.isGallery ? GridView.FlowTopToBottom : GridView.FlowLeftToRight
+            boundsBehavior: Flickable.StopAtBounds
+            readonly property int columns: PickerLayout.columns(width, window.s(210))
+            cellWidth: Math.max(1, window.isGallery ? Math.min(width, window.s(180)) : width / columns)
+            cellHeight: window.isGallery ? Math.max(1, height) : Math.max(1, cellWidth * 0.68)
+            cacheBuffer: window.s(180)
+
+            onCurrentIndexChanged: {
+                if (!window.isClassic) {
+                    if (globalPreviewPlayer.videoOutput === galleryVideo) window.resetPreviewPlayer();
+                    window.selectionChanged(currentIndex);
+                }
+            }
+
+            delegate: Item {
+                id: tile
+                width: alternateView.cellWidth
+                height: alternateView.cellHeight
+                readonly property string name: String(model.fileName || "")
+                readonly property bool video: !!model.isVideo
+                readonly property string previewSource: video ? String(model.posterUrl || "") : String(model.fileUrl || "")
+                readonly property string videoSource: String(model.fileUrl || "")
+
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: window.s(4)
+                    radius: ThemeBackend.borderRadius
+                    color: ThemeBackend.surface0
+                    border.width: tile.GridView.isCurrentItem ? window.s(3) : 1
+                    border.color: tile.GridView.isCurrentItem ? ThemeBackend.mauve : ThemeBackend.surface1
+                    // The rectangular image is inset to keep the selection border visible.
+                    Image {
+                        anchors.fill: parent
+                        anchors.margins: window.s(4)
+                        source: tile.previewSource
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                        sourceSize.width: Math.max(1, Math.ceil(width))
+                        sourceSize.height: Math.max(1, Math.ceil(height))
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        visible: tile.video
+                        text: "󰐊"
+                        font.family: ThemeBackend.iconFont
+                        font.pixelSize: window.s(24)
+                        color: "white"
+                        style: Text.Outline
+                        styleColor: "black"
+                    }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: !window.isApplying && !window.isScrollingBlocked
+                    onClicked: {
+                        window.initialFocusSet = true;
+                        alternateView.currentIndex = index;
+                        alternateView.forceActiveFocus();
+                    }
+                    onDoubleClicked: {
+                        alternateView.currentIndex = index;
+                        window.applySelection();
+                    }
+                }
+            }
+        }
+
+        RowLayout {
+            id: actionRow
+            anchors.bottom: parent.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            spacing: window.s(12)
+            Text {
+                Layout.fillWidth: true
+                text: alternateLayout.selected ? alternateLayout.selected.name : ""
+                color: ThemeBackend.text
+                font.family: ThemeBackend.fontFamily
+                font.pixelSize: window.s(13)
+                elide: Text.ElideMiddle
+            }
+            ClickButton {
+                Layout.preferredHeight: window.s(34)
+                buttonText: I18n.t("wallpaper.picker.apply", "Apply wallpaper")
+                accentColor: ThemeBackend.mauve
+                textColor: ThemeBackend.crust
+                enabled: alternateView.currentIndex >= 0 && alternateView.currentIndex < displayModel.count && !window.isApplying && !window.isScrollingBlocked
+                onClicked: window.applySelection()
             }
         }
     }
@@ -2153,6 +2335,7 @@ Item {
     }
 
     Component.onCompleted: {
+        window.refreshPickerStyle();
         Quickshell.execDetached(["bash", "-c", "mkdir -p '" + decodeURIComponent(window.searchDir.replace("file://", "")) + "'"]);
 
         searchStateReader.running = true;

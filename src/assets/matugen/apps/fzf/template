@@ -1,0 +1,1 @@
+export FZF_DEFAULT_OPTS="${FZF_DEFAULT_OPTS:+$FZF_DEFAULT_OPTS }--color=fg:{{text}},bg:-1,hl:{{blue}},fg+:{{on_yellow}},bg+:{{yellow}},hl+:{{blue}},info:{{peach}},prompt:{{blue}},pointer:{{blue}},border:{{surface1}}"

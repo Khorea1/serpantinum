@@ -4,6 +4,7 @@ EDIT_MODE=false
 FULL_MODE=false
 RECORD_MODE=false
 SCAN_QR_MODE=false
+OCR_MODE=false
 GEOMETRY=""
 DESK_VOL="1.0"
 DESK_MUTE="false"
@@ -12,12 +13,54 @@ MIC_MUTE="false"
 MIC_DEVICE=""
 VIDEO_BACKEND="gpu-screen-recorder"
 TARGET_MON=""
+ALL_MODE=false
+WINDOW_MODE=false
+WINDOW_ID=""
+PICK_WINDOW=false
+SELECT_MODE="default"
+FROZEN=""
+CROP=""
+COPY_ONLY=false
+SAVE_ONLY=false
 
 while [[ "$#" -gt 0 ]]; do
     case $1 in
+        --window-id|--frozen|--crop|--geometry|--desk-vol|--desk-mute|--mic-vol|--mic-mute|--mic-dev|--backend|--monitor)
+            if [[ $# -lt 2 || -z "$2" || "$2" == --* ]]; then
+                printf 'Missing value for %s\n' "$1" >&2; exit 2
+            fi ;;
+    esac
+    case $1 in
+        --region) SELECT_MODE=manual; shift ;;
+        --quick) SELECT_MODE=quick; shift ;;
+        --video) SELECT_MODE=video; shift ;;
+        --all) ALL_MODE=true; FULL_MODE=true; shift ;;
+        --window) WINDOW_MODE=true; shift ;;
+        --window-id) WINDOW_MODE=true; WINDOW_ID="$2"; shift 2 ;;
+        --pick-window) PICK_WINDOW=true; shift ;;
+        --frozen) FROZEN="$2"; shift 2 ;;
+        --crop) CROP="$2"; shift 2 ;;
+        --copy-only) COPY_ONLY=true; shift ;;
+        --save-only) SAVE_ONLY=true; shift ;;
+        --help|-h)
+            cat <<'EOF'
+Usage: serpantinum screenshot [--region | --quick | --full | --all | --window | --pick-window | --video] [--edit | --copy-only | --save-only | --ocr]
+  --region       Select, move and resize; confirm manually.
+  --quick        Select a new region and capture on release.
+  --full         Capture the focused output (or --monitor NAME).
+  --all          Capture all outputs.
+  --window       Capture the focused Niri window (or --window-id ID).
+  --pick-window  Choose a Niri window by title or application.
+  --video        Open the recording selector or stop an active recording.
+  --edit         Open the captured image in Satty.
+  --ocr          Copy recognized text; without a capture mode, select a region.
+Without a mode, open the screenshot selector using the configured confirmation preference.
+EOF
+            exit 0 ;;
         --edit) EDIT_MODE=true; shift ;;
         --full) FULL_MODE=true; shift ;;
         --record) RECORD_MODE=true; shift ;;
+        --ocr) OCR_MODE=true; shift ;;
         --scan-qr) SCAN_QR_MODE=true; shift ;;
         --geometry) GEOMETRY="$2"; shift 2 ;;
         --desk-vol) DESK_VOL="$2"; shift 2 ;;
@@ -27,7 +70,8 @@ while [[ "$#" -gt 0 ]]; do
         --mic-dev) MIC_DEVICE="$2"; shift 2 ;;
         --backend) VIDEO_BACKEND="$2"; shift 2 ;;
         --monitor) TARGET_MON="$2"; shift 2 ;;
-        *) shift ;;
+        --verbose) shift ;;
+        *) printf 'Unknown screenshot option: %s\n' "$1" >&2; exit 2 ;;
     esac
 done
 
@@ -41,9 +85,63 @@ qs_ensure_cache "recording"
 CACHE_DIR="$QS_CACHE_RECORDING"
 SAVE_DIR="${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots"
 RECORD_DIR="${XDG_VIDEOS_DIR:-$HOME/Videos}/Recordings"
-mkdir -p "$SAVE_DIR" "$RECORD_DIR"
+umask 077
+mkdir -p "$QS_RUN_SCREENSHOT" || exit 1
 
-REQUIRED_CMDS=("grim" "satty" "wl-copy" "pactl" "quickshell" "zbarimg" "python3")
+capture_error() {
+    printf '%s\n' "$1" >&2
+    notify-send -u critical -a "$(t "screenshot.notifications.system_app_name")" \
+        "$(t "screenshot.notifications.capture_error_title")" "$1" 2>/dev/null || true
+}
+
+# A frozen frame is owned by the overlay until it transfers it to this process.
+# Only accept private runtime frames produced by the screenshot selector.
+if [[ -n "$FROZEN" ]]; then
+    if [[ "$FROZEN" != "$QS_RUN_SCREENSHOT"/freeze_*.png || "${FROZEN#"$QS_RUN_SCREENSHOT"/}" == */* ]]; then
+        capture_error "Invalid frozen frame path"; exit 2
+    fi
+    if [[ "$SCAN_QR_MODE" == false ]]; then trap 'rm -f -- "$FROZEN"' EXIT; fi
+fi
+if [[ "$COPY_ONLY" == true && "$SAVE_ONLY" == true ]]; then
+    capture_error "Choose only one of --copy-only and --save-only"; exit 2
+fi
+
+if [[ "$OCR_MODE" == true ]]; then
+    if [[ "$EDIT_MODE" == true || "$RECORD_MODE" == true || "$SCAN_QR_MODE" == true || "$COPY_ONLY" == true || "$SAVE_ONLY" == true || "$PICK_WINDOW" == true || "$SELECT_MODE" == video ]]; then
+        capture_error "$(t "screenshot.notifications.ocr_conflict")"; exit 2
+    fi
+    SELECT_MODE=ocr
+fi
+
+SELECTOR=false
+if [[ "$SCAN_QR_MODE" == false && "$RECORD_MODE" == false && "$FULL_MODE" == false && "$WINDOW_MODE" == false && "$PICK_WINDOW" == false && -z "$GEOMETRY" && -z "$FROZEN" ]]; then
+    SELECTOR=true
+fi
+
+if [[ "$EDIT_MODE" == true && ( "$COPY_ONLY" == true || "$SAVE_ONLY" == true || "$PICK_WINDOW" == true || "$SELECT_MODE" == video ) || ( "$SELECTOR" == true || "$PICK_WINDOW" == true ) && ( "$COPY_ONLY" == true || "$SAVE_ONLY" == true ) ]]; then
+    capture_error "Use delivery flags with immediate captures, or Ctrl+C / Ctrl+S in the region selector"; exit 2
+fi
+
+REQUIRED_CMDS=(notify-send jq)
+if [[ "$OCR_MODE" == true ]]; then REQUIRED_CMDS+=(python3 tesseract wl-copy); fi
+if [[ "$SELECTOR" == true || "$PICK_WINDOW" == true ]]; then
+    REQUIRED_CMDS+=(quickshell flock)
+fi
+if [[ "$SELECTOR" == true && "$SELECT_MODE" != video ]]; then REQUIRED_CMDS+=(magick python3); fi
+if [[ "$WINDOW_MODE" == true ]]; then
+    REQUIRED_CMDS+=(python3)
+elif [[ "$PICK_WINDOW" == false && "$RECORD_MODE" == false && -z "$FROZEN" && "$SELECT_MODE" != video ]]; then
+    REQUIRED_CMDS+=(grim)
+fi
+if [[ "$SCAN_QR_MODE" == true ]]; then
+    REQUIRED_CMDS+=(zbarimg python3)
+elif [[ "$SELECTOR" == false && "$PICK_WINDOW" == false && "$RECORD_MODE" == false ]]; then
+    [[ "$SAVE_ONLY" == false || "$EDIT_MODE" == true ]] && REQUIRED_CMDS+=(wl-copy)
+    [[ "$EDIT_MODE" == true ]] && REQUIRED_CMDS+=(satty)
+fi
+if [[ -n "$FROZEN" ]]; then
+    REQUIRED_CMDS+=(magick python3)
+fi
 MISSING_CMDS=()
 for cmd in "${REQUIRED_CMDS[@]}"; do
     if ! command -v "$cmd" &> /dev/null; then
@@ -52,6 +150,10 @@ for cmd in "${REQUIRED_CMDS[@]}"; do
 done
 
 if [ "$RECORD_MODE" = true ]; then
+    if [[ "$VIDEO_BACKEND" != gpu-screen-recorder && "$VIDEO_BACKEND" != wf-recorder ]]; then
+        capture_error "Unsupported recording backend"; exit 2
+    fi
+    if ! command -v pactl &>/dev/null; then MISSING_CMDS+=(pactl); fi
     if ! command -v "$VIDEO_BACKEND" &> /dev/null; then
         MISSING_CMDS+=("$VIDEO_BACKEND")
     fi
@@ -61,11 +163,12 @@ if [ ${#MISSING_CMDS[@]} -ne 0 ]; then
     notif_app="$(t "screenshot.notifications.system_app_name")"
     notif_title="$(t "screenshot.notifications.missing_deps_title")"
     notif_body="$(t "screenshot.notifications.missing_deps_body" "cmds=${MISSING_CMDS[*]}")"
-    notify-send -u critical -a "$notif_app" "$notif_title" "$notif_body"
+    printf '%s: %s\n' "$notif_title" "$notif_body" >&2
+    notify-send -u critical -a "$notif_app" "$notif_title" "$notif_body" 2>/dev/null || true
     exit 1
 fi
 
-if [ -f "$CACHE_DIR/rec_pid" ]; then
+if [[ "$SELECTOR" == true && ( "$SELECT_MODE" == video || ( "$SELECT_MODE" == default && "$EDIT_MODE" == false ) ) || "$RECORD_MODE" == true ]] && [ -f "$CACHE_DIR/rec_pid" ]; then
     REC_PID=$(cat "$CACHE_DIR/rec_pid" 2>/dev/null)
     FINAL_FILE=$(cat "$CACHE_DIR/final_file" 2>/dev/null)
     
@@ -119,6 +222,10 @@ fi
 
 get_active_monitor() {
     local mon=""
+    if [[ -n "${NIRI_SOCKET:-}" ]]; then
+        niri msg -j focused-output 2>/dev/null | jq -er '.name // empty'
+        return
+    fi
     if command -v hyprctl &>/dev/null; then
         mon=$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused == true) | .name' 2>/dev/null)
         if [ -z "$mon" ] || [ "$mon" = "null" ]; then
@@ -142,11 +249,26 @@ get_active_monitor() {
     echo "$mon"
 }
 
-if [ -z "$TARGET_MON" ]; then
-    TARGET_MON=$(get_active_monitor)
+if [[ "$PICK_WINDOW" == true ]]; then
+    if [[ -z "${NIRI_SOCKET:-}" ]]; then capture_error "Window capture requires Niri"; exit 1; fi
+    (
+        flock -n 9 || exit 0
+        quickshell -p "$MAIN_QML" ipc call screenshotOverlay openWindowPicker
+    ) 9>"$QS_RUN_SCREENSHOT/selector.lock"
+    exit $?
 fi
 
-if [ "$SCAN_QR_MODE" = false ] && [ "$RECORD_MODE" = false ] && [ "$FULL_MODE" = false ] && [ -z "$GEOMETRY" ]; then
+if [[ -z "$TARGET_MON" && "$WINDOW_MODE" == false && "$ALL_MODE" == false && -z "$FROZEN" && ( "$SELECTOR" == true || "$FULL_MODE" == true || "$RECORD_MODE" == true ) ]]; then
+    TARGET_MON=$(get_active_monitor)
+fi
+if [[ -z "$TARGET_MON" && ( "$SELECTOR" == true || ( "$FULL_MODE" == true && "$ALL_MODE" == false ) ) ]]; then
+    capture_error "Could not determine focused output"; exit 1
+fi
+
+if [[ "$SELECTOR" == true ]]; then
+    # Serialize capture + IPC handoff. The shell rejects a second active selector.
+    exec 9>"$QS_RUN_SCREENSHOT/selector.lock"
+    flock -n 9 || exit 0
     PREFS="$QS_STATE_SCREENSHOT/audio_prefs"
     if [ -f "$PREFS" ]; then
         IFS=',' read -r QS_DESK_VOL QS_DESK_MUTE QS_MIC_VOL QS_MIC_MUTE QS_MIC_DEV < "$PREFS"
@@ -156,31 +278,32 @@ if [ "$SCAN_QR_MODE" = false ] && [ "$RECORD_MODE" = false ] && [ "$FULL_MODE" =
 
     CACHE_FILE="$QS_CACHE_SCREENSHOT/geometry"
     VIDEO_CACHE_FILE="$QS_CACHE_SCREENSHOT/geometry_video"
-    MODE_CACHE_FILE="$QS_CACHE_SCREENSHOT/video_mode"
     BACKEND_CACHE_FILE="$QS_CACHE_SCREENSHOT/video_backend"
     [ -f "$CACHE_FILE" ] && QS_CACHED_GEOM=$(cat "$CACHE_FILE") || QS_CACHED_GEOM=""
     [ -f "$VIDEO_CACHE_FILE" ] && QS_CACHED_VIDEO_GEOM=$(cat "$VIDEO_CACHE_FILE") || QS_CACHED_VIDEO_GEOM=""
-    [ -f "$MODE_CACHE_FILE" ] && QS_CACHED_MODE=$(cat "$MODE_CACHE_FILE") || QS_CACHED_MODE="false"
     [ -f "$BACKEND_CACHE_FILE" ] && QS_CACHED_BACKEND=$(cat "$BACKEND_CACHE_FILE") || QS_CACHED_BACKEND="gpu-screen-recorder"
 
-    if [ "$EDIT_MODE" = true ]; then
-        QS_CACHED_MODE="false"
-    fi
+    QS_CACHED_MODE=false
+    [[ "$SELECT_MODE" == video ]] && QS_CACHED_MODE=true
+    [[ "$SELECT_MODE" == quick ]] && QS_CACHED_GEOM=""
+    [[ "$EDIT_MODE" == true ]] && SELECT_MODE=manual
 
-    if [ "$QS_CACHED_MODE" = "true" ]; then
-        FREEZE_IMG=""
-    else
-        FREEZE_IMG="$QS_RUN_SCREENSHOT/freeze_$$.png"
-        if [ -n "$TARGET_MON" ]; then
-            grim -o "$TARGET_MON" -l 0 "$FREEZE_IMG" 2>/dev/null || grim -l 0 "$FREEZE_IMG"
-        else
-            grim -l 0 "$FREEZE_IMG"
+    FREEZE_IMG=""
+    if [[ "$QS_CACHED_MODE" == false ]]; then
+        FREEZE_IMG=$(mktemp "$QS_RUN_SCREENSHOT/freeze_XXXXXXXX.png") || exit 1
+        if ! grim -o "$TARGET_MON" -l 0 "$FREEZE_IMG" || [[ ! -s "$FREEZE_IMG" ]]; then
+            rm -f -- "$FREEZE_IMG"
+            capture_error "Could not capture output $TARGET_MON"; exit 1
         fi
     fi
 
     QS_AUDIO_PREFS="${QS_DESK_VOL},${QS_DESK_MUTE},${QS_MIC_VOL},${QS_MIC_MUTE},${QS_MIC_DEV}"
 
-    exec quickshell ${MAIN_QML:+-p "$MAIN_QML"} ipc call screenshotOverlay toggle "$FREEZE_IMG" "$EDIT_MODE" "$QS_AUDIO_PREFS" "$QS_CACHED_GEOM" "$QS_CACHED_VIDEO_GEOM" "$QS_CACHED_MODE" "$QS_CACHED_BACKEND" "$TARGET_MON"
+    if ! quickshell -p "$MAIN_QML" ipc call screenshotOverlay openSelector "$FREEZE_IMG" "$EDIT_MODE" "$QS_AUDIO_PREFS" "$QS_CACHED_GEOM" "$QS_CACHED_VIDEO_GEOM" "$QS_CACHED_MODE" "$QS_CACHED_BACKEND" "$TARGET_MON" "$SELECT_MODE"; then
+        [[ -n "$FREEZE_IMG" ]] && rm -f -- "$FREEZE_IMG"
+        capture_error "Could not open screenshot selector"; exit 1
+    fi
+    exit 0
 fi
 
 if [ "$SCAN_QR_MODE" = true ]; then
@@ -188,8 +311,14 @@ if [ "$SCAN_QR_MODE" = true ]; then
     export DEBUG_LOG="$QS_LOG_DIR/qr_debug.log"
     rm -f "$RES_FILE" "$DEBUG_LOG"
     
-    TMP_IMG="$QS_RUN_SCREENSHOT/qr_temp_$$.png"
-    grim -l 0 -g "$GEOMETRY" "$TMP_IMG"
+    TMP_IMG=$(mktemp "$QS_RUN_SCREENSHOT/qr_temp_XXXXXXXX.png") || exit 1
+    trap 'rm -f -- "$TMP_IMG"' EXIT
+    if [[ -n "$FROZEN" ]]; then
+        # QR borrows the frame; the overlay retains ownership.
+        python3 "$SCRIPT_DIR/screenshot_capture.py" crop "$FROZEN" "$TMP_IMG" "$CROP" || { echo '0,0,0,0|||NOT_FOUND' > "$RES_FILE"; exit 1; }
+    else
+        grim -l 0 -g "$GEOMETRY" "$TMP_IMG"
+    fi
     
     export XML_OUT=$(zbarimg --xml -q "$TMP_IMG" 2>>"$DEBUG_LOG")
     if [ -n "$XML_OUT" ]; then
@@ -245,12 +374,13 @@ EOF
     exit 0
 fi
 
-time=$(date +'%Y-%m-%d-%H%M%S')
+time=$(date +'%Y-%m-%d-%H%M%S-%N')
 FILENAME="$SAVE_DIR/Screenshot_$time.png"
 VID_FILENAME="$RECORD_DIR/Recording_$time.mp4"
 
-if [ "$FULL_MODE" = true ] || [ -n "$GEOMETRY" ]; then
+if [[ "$FULL_MODE" == true || "$WINDOW_MODE" == true || -n "$GEOMETRY" || -n "$FROZEN" ]]; then
     if [ "$RECORD_MODE" = true ]; then
+        mkdir -p "$RECORD_DIR" || exit 1
         if [ "$VIDEO_BACKEND" = "wf-recorder" ]; then
             WF_ARGS=(-f "$VID_FILENAME")
             if [ -n "$GEOMETRY" ]; then
@@ -314,38 +444,71 @@ if [ "$FULL_MODE" = true ] || [ -n "$GEOMETRY" ]; then
         exit 0
     fi
 
-    TMP_SCREENSHOT="/tmp/instant_snap_$$.png"
-    if [ -n "$GEOMETRY" ]; then
+    # All photo modes converge here. Capture once, then deliver the result.
+    TMP_SCREENSHOT=$(mktemp "$QS_RUN_SCREENSHOT/capture_XXXXXXXX.png") || exit 1
+    trap 'rm -f -- "$TMP_SCREENSHOT"; [[ -z "$FROZEN" ]] || rm -f -- "$FROZEN"' EXIT
+    if [[ -n "$FROZEN" ]]; then
+        python3 "$SCRIPT_DIR/screenshot_capture.py" crop "$FROZEN" "$TMP_SCREENSHOT" "$CROP"
+    elif [[ "$WINDOW_MODE" == true ]]; then
+        python3 "$SCRIPT_DIR/screenshot_capture.py" window "$TMP_SCREENSHOT" "$WINDOW_ID"
+    elif [[ -n "$GEOMETRY" ]]; then
         grim -l 0 -g "$GEOMETRY" "$TMP_SCREENSHOT"
-    elif [ -n "$TARGET_MON" ]; then
-        grim -o "$TARGET_MON" -l 0 "$TMP_SCREENSHOT" 2>/dev/null || grim -l 0 "$TMP_SCREENSHOT"
-    else
+    elif [[ "$ALL_MODE" == true ]]; then
         grim -l 0 "$TMP_SCREENSHOT"
-    fi
-
-    if [ "$EDIT_MODE" = true ]; then
-        GSK_RENDERER=gl satty --filename "$TMP_SCREENSHOT" --output-filename "$FILENAME" --init-tool brush --copy-command "wl-copy --type image/png"
     else
-        cp "$TMP_SCREENSHOT" "$FILENAME"
+        grim -o "$TARGET_MON" -l 0 "$TMP_SCREENSHOT"
     fi
-    rm -f "$TMP_SCREENSHOT"
+    if [[ $? != 0 || ! -s "$TMP_SCREENSHOT" ]]; then
+        capture_error "$(t "screenshot.notifications.capture_error_body")"; exit 1
+    fi
 
-    if [ -s "$FILENAME" ]; then
-        wl-copy --type image/png < "$FILENAME"
-        (
-            notif_app="$(t "screenshot.notifications.screenshot_app_name")"
-            notif_action="$(t "screenshot.notifications.open_folder")"
-            notif_title="$(t "screenshot.notifications.screenshot_saved_title")"
-            notif_body="$(t "screenshot.notifications.screenshot_saved_body" "file=Screenshot_$time.png" "folder=$SAVE_DIR")"
-            ACTION=$(notify-send -a "$notif_app" -i "$FILENAME" -h "string:image-path:$FILENAME" -A "default=$notif_action" "$notif_title" "$notif_body")
-            if [ "$ACTION" = "default" ]; then
-                if command -v nautilus &> /dev/null; then
-                    nautilus "$SAVE_DIR"
-                else
-                    xdg-open "$SAVE_DIR"
-                fi
-            fi
-        ) &
+    if [[ "$OCR_MODE" == true ]]; then
+        OCR_TEXT=$(python3 "$SCRIPT_DIR/screenshot_ocr.py" "$TMP_SCREENSHOT" "$(get_current_language)")
+        OCR_STATUS=$?
+        case "$OCR_STATUS" in
+            0)
+                printf '%s' "$OCR_TEXT" | wl-copy --type 'text/plain;charset=utf-8' || { capture_error "$(t "screenshot.notifications.ocr_clipboard_error")"; exit 1; }
+                notify-send -a "$(t "screenshot.notifications.screenshot_app_name")" "$(t "screenshot.notifications.ocr_copied_title")" || true
+                exit 0 ;;
+            3)
+                notify-send -a "$(t "screenshot.notifications.screenshot_app_name")" "$(t "screenshot.notifications.ocr_empty_title")" || true
+                exit 0 ;;
+            *) capture_error "$(t "screenshot.notifications.ocr_failed_body")"; exit 1 ;;
+        esac
     fi
+
+    if [[ "$EDIT_MODE" == true ]]; then
+        mkdir -p "$SAVE_DIR" || exit 1
+        # Satty owns the editor's save/copy actions. Do not publish an uncropped
+        # image or manufacture a success notification if the editor is cancelled.
+        GSK_RENDERER=gl satty --filename "$TMP_SCREENSHOT" --output-filename "$FILENAME" --init-tool brush --copy-command "wl-copy --type image/png" || exit 1
+        [[ -s "$FILENAME" ]] || exit 0
+    elif [[ "$COPY_ONLY" == false ]]; then
+        mkdir -p "$SAVE_DIR" || exit 1
+        cp -- "$TMP_SCREENSHOT" "$FILENAME" || exit 1
+    fi
+
+    if [[ "$COPY_ONLY" == true ]]; then
+        wl-copy --type image/png < "$TMP_SCREENSHOT" || { capture_error "Clipboard write failed"; exit 1; }
+        notify-send -a "$(t "screenshot.notifications.screenshot_app_name")" "$(t "screenshot.notifications.copied_title")"
+        exit 0
+    fi
+    if [[ "$SAVE_ONLY" == false ]]; then
+        wl-copy --type image/png < "$FILENAME" || { capture_error "Clipboard write failed; image saved at $FILENAME"; exit 1; }
+    fi
+    (
+        notif_app="$(t "screenshot.notifications.screenshot_app_name")"
+        notif_action="$(t "screenshot.notifications.open_folder")"
+        notif_title="$(t "screenshot.notifications.screenshot_saved_title")"
+        notif_body="$(t "screenshot.notifications.screenshot_saved_body" "file=$(basename "$FILENAME")" "folder=$SAVE_DIR")"
+        ACTION=$(notify-send -a "$notif_app" -i "$FILENAME" -h "string:image-path:$FILENAME" -A "default=$notif_action" "$notif_title" "$notif_body")
+        if [ "$ACTION" = "default" ]; then
+            if command -v nautilus &>/dev/null; then
+                nautilus "$SAVE_DIR"
+            else
+                xdg-open "$SAVE_DIR"
+            fi
+        fi
+    ) &
     exit 0
 fi

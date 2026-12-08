@@ -12,6 +12,7 @@ import "../reusables"
 import "../WindowRegistry.js" as WindowRegistry
 import "../reusables/RofiKeyNav.js" as RofiKeyNav
 import "./EmojiData.js" as EmojiData
+import "./GridLayout.js" as AppGridLayout
 
 PanelWindow {
     id: launcherWindow
@@ -208,7 +209,11 @@ PanelWindow {
         "width": 600,
         "itemCount": 6,
         "terminalCommand": "kitty -e",
-        "smartRanking": true
+        "smartRanking": true,
+        "appLayout": "list",
+        "gridColumns": 5,
+        "gridRows": 3,
+        "gridShowNames": true
     })
 
     property var rawLauncherSettings: {
@@ -227,6 +232,37 @@ PanelWindow {
     property int customItemCount: (rawLauncherSettings && rawLauncherSettings.itemCount !== undefined && !isNaN(rawLauncherSettings.itemCount) && rawLauncherSettings.itemCount > 0) ? rawLauncherSettings.itemCount : 6
     property string terminalCommand: (rawLauncherSettings && rawLauncherSettings.terminalCommand !== undefined) ? rawLauncherSettings.terminalCommand : "kitty -e"
     property bool smartRanking: (rawLauncherSettings && rawLauncherSettings.smartRanking !== undefined) ? rawLauncherSettings.smartRanking : true
+
+    readonly property string appLayout: (rawLauncherSettings || {}).appLayout === "grid" ? "grid" : "list"
+    readonly property int gridColumns: AppGridLayout.columnsFor(baseLauncherWidth - s(28), (rawLauncherSettings || {}).gridColumns, s(76))
+    readonly property int gridRows: AppGridLayout.boundedInt((rawLauncherSettings || {}).gridRows, 3, 1, 8)
+    readonly property bool gridShowNames: (rawLauncherSettings || {}).gridShowNames !== false
+    property bool specialQuery: false
+    readonly property bool appGridActive: AppGridLayout.active(appLayout, currentTabIndex, specialQuery)
+    readonly property real appGridCellHeight: s(gridShowNames ? 84 : 64)
+
+    function resultIcon(icon, fontIcon) {
+        if (fontIcon && fontIcon !== "") return "";
+        let ic = icon || "";
+        if (!ic) return "";
+        if (ic.startsWith("file://") || ic.startsWith("image://") || ic.startsWith("http://") || ic.startsWith("https://")) return ic;
+        if (ic.startsWith("/")) return "file://" + ic;
+
+        let baseName = ic.replace(/\.(png|svg|xpm|ico)$/i, "");
+        if (typeof Quickshell !== "undefined" && typeof Quickshell.iconPath === "function") {
+            let resolved = Quickshell.iconPath(ic) || Quickshell.iconPath(baseName);
+            if (resolved && resolved.length > 0) {
+                return resolved.startsWith("/") ? ("file://" + resolved) : resolved;
+            }
+        }
+
+        return "image://icon/" + baseName;
+    }
+
+
+    function moveGridSelection(direction) {
+        appList.currentIndex = AppGridLayout.move(appList.currentIndex, appModel.count, gridColumns, direction);
+    }
 
     onSmartRankingChanged: {
         if (launcherWindow.isVisible) {
@@ -337,6 +373,11 @@ PanelWindow {
                 return headerH;
             }
             return headerH + s(8) + (Math.min(totalRows, customItemCount) * s(60));
+        }
+        if (appGridActive) {
+            const occupied = !isBarEffectivelyHidden && (barPosition === "top" || barPosition === "bottom") ? barHeight : 0;
+            const rows = AppGridLayout.visibleRows(appModel.count, gridColumns, gridRows, height - occupied - headerH - s(8), appGridCellHeight);
+            return headerH + (rows > 0 ? s(8) + rows * appGridCellHeight : 0);
         }
         let count = Math.min(appModel.count, customItemCount);
         if (count <= 0) {
@@ -547,6 +588,7 @@ PanelWindow {
             introItems = 0.0;
             launcherWindow.appsLoaded = false;
             appList.resetScroll();
+            appGrid.resetScroll();
             emojiGrid.resetScroll();
             filterDebounceTimer.stop();
             fileDebounceTimer.stop();
@@ -827,6 +869,7 @@ PanelWindow {
         }
 
         appList.resetScroll();
+        appGrid.resetScroll();
 
         if (appModel.count > 0) {
             appList.currentIndex = 0;
@@ -885,6 +928,7 @@ PanelWindow {
         }
 
         let mathResult = evaluateMath(rawTrimmed);
+        launcherWindow.specialQuery = rawTrimmed.startsWith(">") || mathResult !== null;
         if (mathResult !== null) {
             filtered.push({
                 name: rawTrimmed + " = " + mathResult,
@@ -1464,6 +1508,8 @@ PanelWindow {
                         if (!searchInput.hasFocus && launcherWindow.isVisible) {
                             if (launcherWindow.currentTabIndex === 2) {
                                 emojiGrid.forceActiveFocus();
+                            } else if (launcherWindow.appGridActive) {
+                                appGrid.forceActiveFocus();
                             } else {
                                 appList.forceActiveFocus();
                             }
@@ -1509,6 +1555,8 @@ PanelWindow {
                             } else if (emojiGrid.currentIndex < emojiModel.count - 1) {
                                 emojiGrid.currentIndex = emojiModel.count - 1;
                             }
+                        } else if (launcherWindow.appGridActive) {
+                            launcherWindow.moveGridSelection("down");
                         } else {
                             if (appList.currentIndex < appModel.count - 1) {
                                 appList.currentIndex++;
@@ -1523,6 +1571,8 @@ PanelWindow {
                             if (emojiGrid.currentIndex >= 5) {
                                 emojiGrid.currentIndex -= 5;
                             }
+                        } else if (launcherWindow.appGridActive) {
+                            launcherWindow.moveGridSelection("up");
                         } else {
                             if (appList.currentIndex > 0) {
                                 appList.currentIndex--;
@@ -1546,6 +1596,11 @@ PanelWindow {
                                 emojiGrid.currentIndex--;
                             }
                             event.accepted = true;
+                        } else if (launcherWindow.appGridActive && (searchInput.text.length === 0 || (event.modifiers & Qt.AltModifier))) {
+                            launcherWindow.isKeyboardNav = true;
+                            keyboardNavTimer.restart();
+                            launcherWindow.moveGridSelection("left");
+                            event.accepted = true;
                         }
                     }
                     Keys.onRightPressed: function(event) {
@@ -1555,6 +1610,11 @@ PanelWindow {
                             if (emojiGrid.currentIndex < emojiModel.count - 1) {
                                 emojiGrid.currentIndex++;
                             }
+                            event.accepted = true;
+                        } else if (launcherWindow.appGridActive && (searchInput.text.length === 0 || (event.modifiers & Qt.AltModifier))) {
+                            launcherWindow.isKeyboardNav = true;
+                            keyboardNavTimer.restart();
+                            launcherWindow.moveGridSelection("right");
                             event.accepted = true;
                         }
                     }
@@ -1648,7 +1708,7 @@ PanelWindow {
                     ListView {
                         id: appList
                         anchors.fill: parent
-                        visible: launcherWindow.currentTabIndex !== 2
+                        visible: launcherWindow.currentTabIndex !== 2 && !launcherWindow.appGridActive
                         clip: true
                         model: appModel
                         spacing: launcherWindow.s(4)
@@ -1841,23 +1901,7 @@ PanelWindow {
 
                                                 visible: (!model.fontIcon || model.fontIcon === "") && source !== "" && status === Image.Ready && !failedLoad
 
-                                                source: {
-                                                    if (model.fontIcon && model.fontIcon !== "") return "";
-                                                    let ic = model.icon || "";
-                                                    if (!ic) return "";
-                                                    if (ic.startsWith("file://") || ic.startsWith("image://") || ic.startsWith("http://") || ic.startsWith("https://")) return ic;
-                                                    if (ic.startsWith("/")) return "file://" + ic;
-
-                                                    let baseName = ic.replace(/\.(png|svg|xpm|ico)$/i, "");
-                                                    if (typeof Quickshell !== "undefined" && typeof Quickshell.iconPath === "function") {
-                                                        let resolved = Quickshell.iconPath(ic) || Quickshell.iconPath(baseName);
-                                                        if (resolved && resolved.length > 0) {
-                                                            return resolved.startsWith("/") ? ("file://" + resolved) : resolved;
-                                                        }
-                                                    }
-
-                                                    return "image://icon/" + baseName;
-                                                }
+                                                source: launcherWindow.resultIcon(model.icon, model.fontIcon)
 
                                                 sourceSize: Qt.size(64, 64)
                                                 fillMode: Image.PreserveAspectFit
@@ -1941,6 +1985,118 @@ PanelWindow {
                                         activateIndex(index);
                                     }
                                 }
+                            }
+                        }
+                    }
+
+                    GridView {
+                        id: appGrid
+                        anchors.fill: parent
+                        visible: launcherWindow.appGridActive
+                        clip: true
+                        model: visible ? appModel : null
+                        cellWidth: width / launcherWindow.gridColumns
+                        cellHeight: launcherWindow.appGridCellHeight
+                        boundsBehavior: Flickable.StopAtBounds
+                        keyNavigationEnabled: false
+                        highlightFollowsCurrentItem: false
+                        Keys.forwardTo: [searchInput]
+
+                        function resetScroll() {
+                            positionViewAtBeginning();
+                        }
+
+                        function revealSelection() {
+                            if (visible && appList.currentIndex >= 0 && appList.currentIndex < count)
+                                positionViewAtIndex(appList.currentIndex, GridView.Contain);
+                        }
+
+                        onVisibleChanged: if (visible) Qt.callLater(revealSelection)
+                        onCellWidthChanged: if (visible) Qt.callLater(revealSelection)
+                        onHeightChanged: if (visible) Qt.callLater(revealSelection)
+
+                        Connections {
+                            target: appList
+                            function onCurrentIndexChanged() { appGrid.revealSelection(); }
+                        }
+
+                        Keys.onPressed: function(event) {
+                            if (event.text && event.text.length > 0 && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter && event.key !== Qt.Key_Escape && event.key !== Qt.Key_Tab && event.key !== Qt.Key_Backtab) {
+                                launcherWindow.grabInputFocus();
+                                searchInput.text += event.text;
+                                event.accepted = true;
+                            }
+                        }
+
+                        delegate: Item {
+                            id: gridTile
+                            width: appGrid.cellWidth
+                            height: appGrid.cellHeight
+                            readonly property bool selected: index === appList.currentIndex
+                            opacity: launcherWindow.getItemOpacity(Math.floor(index / launcherWindow.gridColumns))
+
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.margins: launcherWindow.s(3)
+                                radius: ThemeBackend.borderRadius
+                                color: gridTile.selected ? ThemeBackend.mauve : (gridMouse.containsMouse ? ThemeBackend.surface1 : Qt.alpha(ThemeBackend.surface0, 0.6))
+                                Behavior on color { ColorAnimation { duration: 140 } }
+
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    anchors.margins: launcherWindow.s(6)
+                                    spacing: launcherWindow.s(4)
+                                    Item { Layout.fillHeight: true }
+                                    Item {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        Layout.preferredWidth: Math.min(launcherWindow.s(40), parent.width)
+                                        Layout.preferredHeight: Layout.preferredWidth
+                                        Image {
+                                            id: gridIcon
+                                            anchors.fill: parent
+                                            source: launcherWindow.resultIcon(model.icon, model.fontIcon)
+                                            sourceSize: Qt.size(96, 96)
+                                            fillMode: Image.PreserveAspectFit
+                                            asynchronous: true
+                                            visible: status === Image.Ready
+                                            mipmap: true
+                                        }
+                                        Text {
+                                            anchors.centerIn: parent
+                                            visible: !gridIcon.visible
+                                            text: model.fontIcon || "󰵆"
+                                            font.family: ThemeBackend.fontFamily
+                                            font.pixelSize: launcherWindow.s(26)
+                                            color: gridTile.selected ? ThemeBackend.crust : ThemeBackend.text
+                                        }
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        visible: launcherWindow.gridShowNames
+                                        text: model.name
+                                        horizontalAlignment: Text.AlignHCenter
+                                        elide: Text.ElideRight
+                                        font.family: ThemeBackend.fontFamily
+                                        font.pixelSize: launcherWindow.s(11)
+                                        font.weight: gridTile.selected ? Font.Bold : Font.Medium
+                                        color: gridTile.selected ? ThemeBackend.crust : ThemeBackend.text
+                                    }
+                                    Item { Layout.fillHeight: true }
+                                }
+                                MouseArea {
+                                    id: gridMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        launcherWindow.isKeyboardNav = false;
+                                        appList.currentIndex = index;
+                                        launcherWindow.activateIndex(index);
+                                    }
+                                }
+                                ToolTip.visible: gridMouse.containsMouse && !gridMouse.pressed
+                                ToolTip.delay: 650
+                                ToolTip.text: model.name + (model.description ? "\n" + model.description : "")
                             }
                         }
                     }

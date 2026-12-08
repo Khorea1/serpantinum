@@ -1,0 +1,15 @@
+{
+  "name": "Superfile",
+  "category": "tools",
+  "binaries": [
+    "spf",
+    "superfile"
+  ],
+  "output": "superfile.toml",
+  "comment": "#",
+  "manual": "Install the link, then set theme = \"serpantinum\" in Superfile config.toml.",
+  "install": {
+    "root": "config",
+    "file": "superfile/theme/serpantinum.toml"
+  }
+}

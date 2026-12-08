@@ -29,28 +29,7 @@ PanelWindow {
     }
 
     function resolveTargetScreen() {
-        try {
-            if (typeof Hyprland !== "undefined" && Hyprland.focusedMonitor) {
-                let monName = Hyprland.focusedMonitor.name;
-                let screens = Quickshell.screens || [];
-                let len = screens.length !== undefined ? screens.length : (screens.count !== undefined ? screens.count : 0);
-                for (let i = 0; i < len; i++) {
-                    let s = screens[i] !== undefined ? screens[i] : screens.get(i);
-                    if (s && s.name === monName) return s;
-                }
-            }
-        } catch (e) {}
-
-        try {
-            if (typeof ToplevelManager !== "undefined" && ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.screens && ToplevelManager.activeToplevel.screens.length > 0) {
-                return ToplevelManager.activeToplevel.screens[0];
-            }
-        } catch (e) {}
-
-        if (masterWindow.screen) return masterWindow.screen;
-        return (Quickshell.screens && (Quickshell.screens.length > 0 || Quickshell.screens.count > 0))
-            ? (Quickshell.screens[0] || Quickshell.screens.get(0))
-            : null;
+        return ScreenResolver.resolve(null, masterWindow.screen);
     }
 
     function reportWidgetState() {
@@ -98,75 +77,7 @@ PanelWindow {
                 return;
             }
 
-            if (cmd === "launcher" || targetWidget === "launcher") {
-                if (cmd === "close") {
-                    LauncherController.hide();
-                } else if (cmd === "open") {
-                    ClipboardController.hide();
-                    PickWindowController.hide();
-                    EmojiController.hide();
-                    LauncherController.show();
-                } else {
-                    ClipboardController.hide();
-                    PickWindowController.hide();
-                    EmojiController.hide();
-                    LauncherController.toggle();
-                }
-                return;
-            }
-
-            if (cmd === "clipboard" || targetWidget === "clipboard" || cmd === "clip" || targetWidget === "clip") {
-                if (cmd === "close") {
-                    ClipboardController.hide();
-                } else if (cmd === "open") {
-                    LauncherController.hide();
-                    PickWindowController.hide();
-                    EmojiController.hide();
-                    ClipboardController.show();
-                } else {
-                    LauncherController.hide();
-                    PickWindowController.hide();
-                    EmojiController.hide();
-                    ClipboardController.toggle();
-                }
-                return;
-            }
-
-            if (cmd === "pickwindow" || targetWidget === "pickwindow" || cmd === "windows" || targetWidget === "windows") {
-                if (cmd === "close") {
-                    PickWindowController.hide();
-                } else if (cmd === "open") {
-                    LauncherController.hide();
-                    ClipboardController.hide();
-                    EmojiController.hide();
-                    PickWindowController.show();
-                } else {
-                    LauncherController.hide();
-                    ClipboardController.hide();
-                    EmojiController.hide();
-                    PickWindowController.toggle();
-                }
-                return;
-            }
-
-            // emoji / nerd font / kaomoji picker
-            // `arg` optionally selects the starting tab: "emoji" | "nerd" | "kao"
-            if (cmd === "emoji" || targetWidget === "emoji" || cmd === "emojis" || targetWidget === "emojis") {
-                if (cmd === "close") {
-                    EmojiController.hide();
-                } else if (cmd === "open") {
-                    LauncherController.hide();
-                    ClipboardController.hide();
-                    PickWindowController.hide();
-                    EmojiController.show(undefined, arg);
-                } else {
-                    LauncherController.hide();
-                    ClipboardController.hide();
-                    PickWindowController.hide();
-                    EmojiController.toggle(undefined, arg);
-                }
-                return;
-            }
+            if (ShellRouter.handleOverlay(cmd, targetWidget, arg)) return;
 
             if (cmd === "airplane" || targetWidget === "airplane" || cmd === "flight" || targetWidget === "flight") {
                 let isAirplane = !Networking.wifiEnabled && !(Bluetooth.defaultAdapter && Bluetooth.defaultAdapter.enabled);
@@ -193,6 +104,11 @@ PanelWindow {
                 switchWidget("hidden", "");
             } else if (cmd === "toggle" || cmd === "open") {
                 if (targetWidget === effectivelyActive) {
+                    if (switchRetry.running && masterWindow.currentActive !== effectivelyActive) {
+                        if (arg !== "" && arg !== switchRetry.arg) switchRetry.arg = arg;
+                        else if (cmd === "toggle") switchWidget("hidden", "");
+                        return;
+                    }
                     let currentItem = widgetCache[targetWidget] || widgetStack.currentItem;
 
                     if (arg !== "" && arg !== masterWindow.activeArg) {
@@ -213,6 +129,11 @@ PanelWindow {
                 let legacyArg = targetWidget;
 
                 if (cmd === effectivelyActive) {
+                    if (switchRetry.running && masterWindow.currentActive !== effectivelyActive) {
+                        if (legacyArg !== "") switchRetry.arg = legacyArg;
+                        else switchWidget("hidden", "");
+                        return;
+                    }
                     let currentItem = widgetCache[cmd] || widgetStack.currentItem;
                     if (legacyArg !== "" && currentItem && currentItem.activeMode !== undefined && currentItem.activeMode !== legacyArg) {
                         currentItem.activeMode = legacyArg;
@@ -281,7 +202,7 @@ PanelWindow {
         return false;
     }
 
-    readonly property bool isBarEffectivelyHidden: barAutohide || isFullscreenActive
+    readonly property bool isBarEffectivelyHidden: SurfaceRegistry.barHidden(masterWindow.screen, barAutohide || isFullscreenActive)
     readonly property bool screenReady: masterWindow.width >= 100 && masterWindow.height >= 100
     readonly property bool isCurrentDraggable: {
         let t = getLayout(masterWindow.currentActive);
@@ -371,7 +292,10 @@ PanelWindow {
 
     property var widgetCache: ({})
     property var componentCache: ({})
-    property var _allWidgetNames: ["battery", "network", "volume", "guide", "calendar", "wallpaper", "music", "movies", "notifications", "system"]
+    readonly property bool performanceMode: !!Config.getSetting("general", {}).performance
+    // Only panels with an explicit state restoration contract may be evicted.
+    property var savedWidgetStates: ({})
+    property var _allWidgetNames: ["network", "volume", "guide", "calendar", "wallpaper", "music", "notifications", "system"]
     property int _preloadIndex: 0
 
     function widgetNameForItem(item) {
@@ -383,24 +307,34 @@ PanelWindow {
 
     function ensureWidgetItem(name, t) {
         let cached = widgetCache[name];
-        if (cached) return cached;
+        if (cached) return { item: cached, error: false };
 
         let comp = componentCache[name];
         if (!comp) {
             comp = typeof t.comp === "string" ? Qt.createComponent(t.comp) : t.comp;
             if (comp) componentCache[name] = comp;
         }
-        if (!comp) return null;
+        if (!comp) return { item: null, error: true };
 
-        if (comp.status === Component.Loading) return null;
-        if (comp.status === Component.Error) {
+        if (comp.status === Component.Loading) return { item: null, error: false };
+        if (comp.status !== Component.Ready) {
             console.warn("Widget component failed to load:", name, comp.errorString());
-            return null;
+            delete componentCache[name];
+            return { item: null, error: true };
         }
 
         let item = comp.createObject(preloaderContainer);
-        if (item) widgetCache[name] = item;
-        return item;
+        if (!item) {
+            console.warn("Widget instance failed to load:", name, comp.errorString());
+            delete componentCache[name];
+            return { item: null, error: true };
+        }
+        if (savedWidgetStates[name] && typeof item.restoreIdleState === "function") {
+            item.restoreIdleState(savedWidgetStates[name]);
+            delete savedWidgetStates[name];
+        }
+        widgetCache[name] = item;
+        return { item: item, error: false };
     }
 
     function preloadWidget(name) {
@@ -409,9 +343,33 @@ PanelWindow {
         ensureWidgetItem(name, t);
     }
 
+    function evictIdleWidgets() {
+        if (!performanceMode || isVisible || currentActive !== "hidden" || targetActive !== "hidden") return;
+        // Do not destroy search results, settings editors or panels with pending jobs.
+        let item = widgetCache.volume;
+        if (!item || typeof item.saveIdleState !== "function") return;
+        savedWidgetStates.volume = item.saveIdleState();
+        if (widgetStack.currentItem === item) widgetStack.clear(StackView.Immediate);
+        delete widgetCache.volume;
+        item.visible = false;
+        item.destroy();
+    }
+
+    Timer {
+        id: evictCacheTimer
+        interval: 45000
+        repeat: false
+        onTriggered: masterWindow.evictIdleWidgets()
+    }
+
+    onPerformanceModeChanged: {
+        if (!evictCacheTimer) return;
+        if (!performanceMode) evictCacheTimer.stop();
+        else if (currentActive === "hidden" && targetActive === "hidden") evictCacheTimer.restart();
+    }
+
     Component.onCompleted: {
         reportWidgetState();
-        preloadStaggerTimer.start();
     }
 
     Component.onDestruction: {
@@ -424,12 +382,13 @@ PanelWindow {
         id: preloadStaggerTimer
         interval: 150
         repeat: true
+        running: Config.dataReady && !masterWindow.performanceMode
+            && masterWindow._preloadIndex < masterWindow._allWidgetNames.length
         onTriggered: {
             if (masterWindow._preloadIndex >= masterWindow._allWidgetNames.length) {
-                preloadStaggerTimer.stop();
                 return;
             }
-            if (masterWindow.currentActive !== "hidden") {
+            if (masterWindow.currentActive !== "hidden" || masterWindow.targetActive !== "hidden") {
                 return;
             }
             preloadWidget(masterWindow._allWidgetNames[masterWindow._preloadIndex]);
@@ -756,6 +715,8 @@ PanelWindow {
     }
 
     function switchWidget(newWidget, arg) {
+        switchRetry.stop();
+        evictCacheTimer.stop();
         masterWindow.switchGeneration++;
         let gen = masterWindow.switchGeneration;
         masterWindow.targetActive = newWidget;
@@ -778,42 +739,78 @@ PanelWindow {
                 delayedClear.scheduledGeneration = gen;
                 delayedClear.restart();
             }
+            if (performanceMode) evictCacheTimer.restart();
         } else {
             let targetScreen = resolveTargetScreen();
             if (targetScreen && masterWindow.screen !== targetScreen) {
                 masterWindow.screen = targetScreen;
             }
-            executeSwitch(newWidget, arg, gen);
+            executeSwitch(newWidget, arg, gen, 0);
         }
     }
 
-    function executeSwitch(newWidget, arg, gen) {
+    function cancelSwitch(gen, reason) {
+        if (gen !== switchGeneration) return;
+        switchRetry.stop();
+        console.warn("Widget open cancelled:", targetActive, reason);
+        targetActive = currentActive;
+        if (performanceMode && currentActive === "hidden") evictCacheTimer.restart();
+    }
+
+    function retrySwitch(newWidget, arg, gen, attempt) {
+        if (gen !== switchGeneration) return;
+        // Wait for layout or component readiness without spinning the event loop.
+        if (attempt >= 100) {
+            cancelSwitch(gen, "readiness timeout");
+            return;
+        }
+        switchRetry.widget = newWidget;
+        switchRetry.arg = arg;
+        switchRetry.generation = gen;
+        switchRetry.attempt = attempt + 1;
+        switchRetry.restart();
+    }
+
+    Timer {
+        id: switchRetry
+        interval: 50
+        repeat: false
+        property string widget: ""
+        property string arg: ""
+        property int generation: -1
+        property int attempt: 0
+        onTriggered: masterWindow.executeSwitch(widget, arg, generation, attempt)
+    }
+
+    function executeSwitch(newWidget, arg, gen, attempt) {
         if (gen !== masterWindow.switchGeneration || newWidget === "hidden") return;
 
-        let targetScreen = resolveTargetScreen();
-        if (targetScreen && masterWindow.screen !== targetScreen) {
-            masterWindow.screen = targetScreen;
+        // Keep the original target across layout and component creation retries.
+        if (!masterWindow.screen) {
+            let targetScreen = resolveTargetScreen();
+            if (targetScreen) masterWindow.screen = targetScreen;
         }
 
         let t = getLayout(newWidget);
-        if (!t || !t.w || !t.h || t.w < 10 || t.h < 10) {
-            Qt.callLater(function() {
-                if (gen === masterWindow.switchGeneration) {
-                    executeSwitch(newWidget, arg, gen);
-                }
-            });
+        if (!t || !t.comp) {
+            cancelSwitch(gen, "unknown widget");
+            return;
+        }
+        if (!masterWindow.screen || masterWindow.screen.width < 100 || masterWindow.screen.height < 100 || !t.w || !t.h || t.w < 10 || t.h < 10) {
+            retrySwitch(newWidget, arg, gen, attempt);
             return;
         }
 
-        let cachedItem = ensureWidgetItem(newWidget, t);
-        if (!cachedItem) {
-            Qt.callLater(function() {
-                if (gen === masterWindow.switchGeneration) {
-                    executeSwitch(newWidget, arg, gen);
-                }
-            });
+        let ensured = ensureWidgetItem(newWidget, t);
+        if (ensured.error) {
+            cancelSwitch(gen, "component error");
             return;
         }
+        if (!ensured.item) {
+            retrySwitch(newWidget, arg, gen, attempt);
+            return;
+        }
+        let cachedItem = ensured.item;
 
         if (gen !== masterWindow.switchGeneration) return;
 

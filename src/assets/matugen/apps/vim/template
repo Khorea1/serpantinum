@@ -1,0 +1,21 @@
+set background={{mode}}
+highlight clear
+if exists("syntax_on")
+  syntax reset
+endif
+let g:colors_name = "serpantinum"
+highlight Normal guifg={{text}} guibg={{crust}}
+highlight NormalFloat guifg={{text}} guibg={{surface1}}
+highlight Comment guifg={{subtext1}}
+highlight Keyword guifg={{mauve}}
+highlight Function guifg={{blue}}
+highlight String guifg={{green}}
+highlight Constant guifg={{peach}}
+highlight Type guifg={{yellow}}
+highlight ErrorMsg guifg={{red}}
+highlight Visual guibg={{surface1}}
+highlight Search guifg={{on_yellow}} guibg={{yellow}}
+highlight StatusLine guifg={{text}} guibg={{surface1}}
+highlight LineNr guifg={{subtext1}}
+highlight Pmenu guifg={{text}} guibg={{surface0}}
+highlight PmenuSel guifg={{on_blue}} guibg={{blue}}

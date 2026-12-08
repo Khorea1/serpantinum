@@ -293,6 +293,28 @@ Scope {
                         toolbarCheckTimer.restart();
                     }
 
+                    function removeWidget(widgetId) {
+                        let rmId = String(widgetId);
+                        if (!rmId) return;
+                        if (redactorMode.selectedId === rmId) {
+                            redactorMode.selectedId = "";
+                            root.targetSelectedWidgetId = "";
+                        }
+                        WidgetSync.removeWidget(redactorWindow.safeMonitorName, rmId);
+                        if (activeWidgetsModel) {
+                            for (let i = activeWidgetsModel.count - 1; i >= 0; i--) {
+                                if (String(activeWidgetsModel.get(i).wId) === rmId) {
+                                    activeWidgetsModel.remove(i, 1);
+                                }
+                            }
+                            if (activeWidgetsModel.count === 0) {
+                                redactorMode.selectedId = "";
+                                root.targetSelectedWidgetId = "";
+                            }
+                        }
+                        redactorMode.updateToolbarObscured();
+                    }
+
                     function removeAllWidgets() {
                         redactorMode.selectedId = "";
                         root.targetSelectedWidgetId = "";
@@ -586,12 +608,13 @@ Scope {
                         }
                     }
 
-                    function openImagePicker(targetIdx, targetId, curImg, isRound) {
+                    function openImagePicker(targetIdx, targetId, curImg, isRound, typeKey) {
                         imagePickerLoader.active = true;
                         let trigger = () => {
                             if (imagePickerLoader.item) {
                                 imagePickerLoader.item.targetWidgetIndex = targetIdx;
                                 imagePickerLoader.item.targetWidgetId = String(targetId);
+                                imagePickerLoader.item.targetWidgetType = typeKey;
                                 imagePickerLoader.item.openPicker(curImg, isRound);
                             }
                         };
@@ -612,7 +635,7 @@ Scope {
                         let t = WidgetRegistry.types[typeKey];
                         if (!t) return;
                         if (t.requiresFilePicker) {
-                            openImagePicker(-1, "", "", false);
+                            openImagePicker(-1, "", "", false, typeKey);
                             return;
                         }
                         let def = WidgetRegistry.defaultSize(typeKey);
@@ -705,7 +728,7 @@ Scope {
                         if (action === "pickImage") {
                             let row = (itemIndex >= 0 && itemIndex < activeWidgetsModel.count) ? activeWidgetsModel.get(itemIndex) : null;
                             let curImg = row ? (row.wImagePath || "") : "";
-                            openImagePicker(itemIndex, itemId, curImg, proxy.wVariant === "round");
+                            openImagePicker(itemIndex, itemId, curImg, proxy.wVariant === "round", proxy.wType);
                         } else if (action === "stretchWidth") {
                             let item = (itemIndex >= 0 && itemIndex < activeWidgetsModel.count) ? activeWidgetsModel.get(itemIndex) : null;
                             if (!item) return;
@@ -1200,6 +1223,7 @@ Scope {
                                             if (item) {
                                                 try {
                                                     item.visible = Qt.binding(() => redactorWindow.visible);
+                                                    if (item.previewMode !== undefined) item.previewMode = true;
                                                     if (item.imagePath !== undefined) {
                                                         item.imagePath = Qt.binding(() => widgetProxy.wImagePath);
                                                     }
@@ -2013,27 +2037,7 @@ Scope {
                                             cornerRadius: ThemeBackend.borderRadius
                                             iconFontSize: s(18)
 
-                                            onClicked: {
-                                                let rmId = String(widgetProxy.wId);
-                                                if (redactorMode.selectedId === rmId) {
-                                                    redactorMode.selectedId = "";
-                                                    root.targetSelectedWidgetId = "";
-                                                }
-                                                WidgetSync.removeWidget(redactorWindow.safeMonitorName, rmId);
-                                                let activeModel = redactorMode.activeWidgetsModel;
-                                                if (activeModel) {
-                                                    for (let i = activeModel.count - 1; i >= 0; i--) {
-                                                        if (String(activeModel.get(i).wId) === rmId) {
-                                                            activeModel.remove(i, 1);
-                                                        }
-                                                    }
-                                                    if (activeModel.count === 0) {
-                                                        redactorMode.selectedId = "";
-                                                        root.targetSelectedWidgetId = "";
-                                                    }
-                                                }
-                                                redactorMode.updateToolbarObscured();
-                                            }
+                                            onClicked: redactorMode.removeWidget(widgetProxy.wId)
                                         }
                                     }
 
@@ -2435,6 +2439,8 @@ Scope {
                             rootObj: redactorMode
                             property int targetWidgetIndex: -1
                             property string targetWidgetId: ""
+                            property string targetWidgetType: "image"
+                            videoOnly: targetWidgetType === "video"
 
                             onImageSelected: (filePath, fileName) => {
                                 let model = redactorMode.activeWidgetsModel;
@@ -2451,7 +2457,7 @@ Scope {
                                     targetWidgetIndex = -1;
                                     targetWidgetId = "";
                                 } else if (filePath !== "") {
-                                    let def = WidgetRegistry.defaultSize("image");
+                                    let def = WidgetRegistry.defaultSize(targetWidgetType);
                                     let defW = def.w;
                                     let defH = def.h;
                                     let spawnX = Math.max(0, (redactorMode.safeWidth - s(defW)) / 2);
@@ -2466,11 +2472,11 @@ Scope {
                                         defH = snapped.h;
                                     }
 
-                                    let defVar = WidgetRegistry.defaultVariant("image");
+                                    let defVar = WidgetRegistry.defaultVariant(targetWidgetType);
 
                                     if (model) {
                                         model.append({
-                                            "wType": "image",
+                                            "wType": targetWidgetType,
                                             "wVariant": defVar,
                                             "wX": spawnX,
                                             "wY": spawnY,
@@ -2486,7 +2492,7 @@ Scope {
                                     redactorMode.topZ += 1;
                                     redactorMode.selectedId = newId;
                                     root.targetSelectedWidgetId = newId;
-                                    WidgetSync.addWidget(redactorWindow.safeMonitorName, newId, "image", spawnX, spawnY, defW, defH, 1.0, filePath, 0, defVar);
+                                    WidgetSync.addWidget(redactorWindow.safeMonitorName, newId, targetWidgetType, spawnX, spawnY, defW, defH, 1.0, filePath, 0, defVar);
                                     WidgetSync.bringToFront(redactorWindow.safeMonitorName, newId);
                                     redactorMode.updateToolbarObscured();
                                 }

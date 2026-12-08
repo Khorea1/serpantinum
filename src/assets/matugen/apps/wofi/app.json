@@ -1,0 +1,10 @@
+{
+  "name": "Wofi",
+  "category": "launchers",
+  "binaries": [
+    "wofi"
+  ],
+  "output": "wofi.css",
+  "comment": "/* */",
+  "manual": "@import url(\"{path}\");"
+}

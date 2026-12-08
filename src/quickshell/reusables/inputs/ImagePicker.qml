@@ -1,4 +1,5 @@
 import QtQuick
+import QtMultimedia
 import Quickshell
 import "../../"
 import "../"
@@ -8,17 +9,22 @@ FilePicker {
 
     width: Scaler.s(1180)
     previewWidth: Scaler.s(440)
-    titleText: typeof I18n !== "undefined" ? I18n.t("guide.file_picker.title") : "Choose image"
-    nameFilters: ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.svg", "*.gif"]
+    titleText: videoOnly
+        ? (typeof I18n !== "undefined" ? I18n.t("guide.file_picker.video_title", "Choose video") : "Choose video")
+        : (typeof I18n !== "undefined" ? I18n.t("guide.file_picker.title") : "Choose image")
+    nameFilters: videoOnly ? ["*.mp4", "*.mkv", "*.webm", "*.mov"] : ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.svg", "*.gif"]
     showPreview: true
     
     places: [
         { name: typeof I18n !== "undefined" ? I18n.t("guide.file_picker.places.home") : "Home", icon: "󰋜", path: "file://" + (Quickshell.env("HOME") || "") },
         { name: typeof I18n !== "undefined" ? I18n.t("guide.file_picker.places.downloads") : "Downloads", icon: "󰇚", path: "file://" + (Quickshell.env("HOME") || "") + "/Downloads" },
-        { name: typeof I18n !== "undefined" ? I18n.t("guide.file_picker.places.pictures") : "Pictures", icon: "󰋩", path: "file://" + (Quickshell.env("HOME") || "") + "/Pictures" }
+        videoOnly
+            ? { name: typeof I18n !== "undefined" ? I18n.t("guide.file_picker.places.videos", "Videos") : "Videos", icon: "󰕧", path: "file://" + (Quickshell.env("HOME") || "") + "/Videos" }
+            : { name: typeof I18n !== "undefined" ? I18n.t("guide.file_picker.places.pictures") : "Pictures", icon: "󰋩", path: "file://" + (Quickshell.env("HOME") || "") + "/Pictures" }
     ]
 
     property bool showCircleMask: false
+    property bool videoOnly: false
     signal imageSelected(string filePath, string fileName)
 
     onFileSelected: function(filePath, fileName) {
@@ -46,12 +52,31 @@ FilePicker {
                 clip: true
 
                 AnimatedImage {
+                    visible: !imagePickerRoot.videoOnly
                     anchors.fill: parent
-                    source: imagePickerRoot.selectedFilePath !== "" ? "file://" + imagePickerRoot.selectedFilePath : ""
+                    source: !imagePickerRoot.videoOnly && imagePickerRoot.selectedFilePath !== "" ? "file://" + imagePickerRoot.selectedFilePath : ""
                     fillMode: imagePickerRoot.showCircleMask ? Image.PreserveAspectCrop : Image.PreserveAspectFit
                     asynchronous: true
                     cache: false
                     playing: true
+                }
+
+                Loader {
+                    anchors.fill: parent
+                    active: imagePickerRoot.videoOnly && imagePickerRoot.visible && imagePickerRoot.selectedFilePath !== ""
+                    sourceComponent: Item {
+                        VideoOutput {
+                            id: videoOutput
+                            anchors.fill: parent
+                            fillMode: imagePickerRoot.showCircleMask ? VideoOutput.PreserveAspectCrop : VideoOutput.PreserveAspectFit
+                        }
+                        MediaPlayer {
+                            source: "file://" + imagePickerRoot.selectedFilePath
+                            videoOutput: videoOutput
+                            loops: MediaPlayer.Infinite
+                            onSourceChanged: play()
+                        }
+                    }
                 }
 
                 Canvas {

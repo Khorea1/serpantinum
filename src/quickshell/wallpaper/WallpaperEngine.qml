@@ -9,6 +9,8 @@ import "../"
 ShellRoot {
     id: globalRoot
 
+    WallpaperCarousel {}
+
     Variants {
         id: root
         model: Quickshell.screens
@@ -34,10 +36,6 @@ ShellRoot {
                 anchors { top: true; bottom: true; left: true; right: true }
 
                 readonly property string wpCacheDir: Caching.getCacheDir("wallpaper")
-                readonly property string wpStatePath: wpCacheDir + "/current_" + barWindow.screen.name
-                readonly property string wpCopyDir: wpCacheDir + "/copy_" + barWindow.screen.name
-                readonly property string wpSnapshotPath: wpCacheDir + "/current_wallpaper.png"
-                readonly property string wpMonitorSnapshotPath: wpCacheDir + "/current_wallpaper_" + barWindow.screen.name + ".png"
 
                 property string currentWallpaperPath: ""
                 property string originalFileName: ""
@@ -59,30 +57,33 @@ ShellRoot {
                 property real transitionOriginY: 0.5
                 property bool isInitialLoad: true
 
-                Component.onCompleted: restorePoller.running = true
-
-                onCurrentWallpaperPathChanged: {
-                    if (barWindow.screen && barWindow.screen.name) {
-                        let map = Object.assign({}, Wallpaper.screenWallpaperPaths);
-                        map[barWindow.screen.name] = currentWallpaperPath;
-                        Wallpaper.screenWallpaperPaths = map;
-                    }
-                }
-
-                onOriginalFileNameChanged: {
-                    if (barWindow.screen && barWindow.screen.name) {
-                        let map = Object.assign({}, Wallpaper.screenWallpapers);
-                        map[barWindow.screen.name] = originalFileName;
-                        Wallpaper.screenWallpapers = map;
-                    }
+                Component.onCompleted: {
+                    restorePoller.revision = Wallpaper.revisionFor(barWindow.screen.name);
+                    restorePoller.running = true;
                 }
 
                 Connections {
                     target: Wallpaper
 
-                    function onWallpaperChanged(screenName, path, transition) {
-                        if (screenName === "all" || screenName === barWindow.screen.name)
+                    function onWallpaperApplied(screenName, path, name, external, restored, transition) {
+                        if (screenName !== barWindow.screen.name) return;
+                        barWindow.originalFileName = name;
+                        if (external) {
+                            transitionAnim.stop();
+                            videoWarmUpTimer.stop();
+                            barWindow.stopA();
+                            barWindow.stopB();
+                            barWindow.pathA = "";
+                            barWindow.pathB = "";
+                            barWindow.isVideoA = false;
+                            barWindow.isVideoB = false;
+                            barWindow.isInitialLoad = true;
+                            barWindow.currentWallpaperPath = path;
+                        } else if (restored) {
+                            barWindow._loadNew(path, true);
+                        } else {
                             barWindow.changeWallpaper(path, transition);
+                        }
                     }
 
                     function onPlaybackChanged(screenName, state) {
@@ -109,57 +110,24 @@ ShellRoot {
                             barWindow.originalFileName = "";
                             barWindow.stopA();
                             barWindow.stopB();
-                            Quickshell.execDetached(["bash", "-c", "rm -f '" + barWindow.wpStatePath + "' '" + barWindow.wpStatePath + "_name'"]);
+                            transitionAnim.stop();
+                            videoWarmUpTimer.stop();
+                            barWindow.isInitialLoad = true;
                         }
                     }
                 }
 
                 Process {
                     id: restorePoller
+                    property int revision: 0
                     running: false
-                    command: [
-                        "bash", "-c",
-                        "F1='" + barWindow.wpStatePath + "'; F2='" + barWindow.wpStatePath + "_name'; [ -f \"$F1\" ] && cat \"$F1\" || true; echo '---SPLIT---'; [ -f \"$F2\" ] && cat \"$F2\" || true"
-                    ]
+                    command: ["python3", Wallpaper.stateScript, "read", barWindow.wpCacheDir, barWindow.screen.name]
                     stdout: StdioCollector {
                         onStreamFinished: {
-                            let parts = this.text.split("---SPLIT---");
-                            let savedPath = parts[0] ? parts[0].trim() : "";
-                            let savedName = parts[1] ? parts[1].trim() : "";
-                            if (savedPath !== "") {
-                                barWindow.originalFileName = savedName;
-
-                                let vid = barWindow.isVideo(savedPath);
-                                let useAwww = Wallpaper.backend === "awww" && !vid;
-
-                                if (useAwww) {
-                                    // awww backend: tell awww to restore this image
-                                    let screenName = barWindow.screen ? barWindow.screen.name : "";
-                                    let outputFlag = "--outputs " + screenName;
-                                    Quickshell.execDetached(["bash", "-c",
-                                        "awww img " + outputFlag + " --transition-type none '" + savedPath + "'"
-                                    ]);
-                                    // Update in-memory state + awww flag
-                                    barWindow.currentWallpaperPath = savedPath;
-                                    let aw = Object.assign({}, Wallpaper.screenAwwwActive);
-                                    aw[screenName] = true;
-                                    Wallpaper.screenAwwwActive = aw;
-                                } else {
-                                    barWindow._loadNew(savedPath, false);
-                                }
-
-                                if (vid) {
-                                    videoSnapshotProcess.targetPath = savedPath;
-                                    videoSnapshotProcess.running = false;
-                                    videoSnapshotProcess.running = true;
-                                }
-                                if (savedName !== "") {
-                                    let histFile = barWindow.wpCacheDir + "/history.txt";
-                                    Quickshell.execDetached(["bash", "-c",
-                                        "HIST='" + histFile + "'; if [ -f \"$HIST\" ]; then if [ \"$(head -n 1 \"$HIST\" 2>/dev/null)\" != '" + savedName + "' ]; then grep -v -F -x '" + savedName + "' \"$HIST\" > \"$HIST.tmp\" 2>/dev/null || true; printf '%s\n' '" + savedName + "' | cat - \"$HIST.tmp\" > \"$HIST\"; rm -f \"$HIST.tmp\"; fi; else printf '%s\n' '" + savedName + "' > \"$HIST\"; fi"
-                                    ]);
-                                }
-                            }
+                            try {
+                                let data = JSON.parse(this.text);
+                                Wallpaper.restoreWallpaper(barWindow.screen.name, data.path, restorePoller.revision);
+                            } catch (e) { console.warn("Wallpaper restore failed: " + e); }
                         }
                     }
                 }
@@ -169,25 +137,6 @@ ShellRoot {
                     interval: 250
                     repeat: false
                     onTriggered: barWindow.triggerTransition()
-                }
-
-                Process {
-                    id: videoSnapshotProcess
-                    running: false
-                    property string targetPath: ""
-                    command: [
-                        "bash", "-c",
-                        "ffmpeg -y -hide_banner -loglevel error -ss 00:00:01 -i \"$1\" -frames:v 1 -q:v 2 \"$2\" 2>/dev/null || ffmpeg -y -hide_banner -loglevel error -i \"$1\" -frames:v 1 -q:v 2 \"$2\" 2>/dev/null; cp -f \"$2\" \"$3\" 2>/dev/null || true",
-                        "_",
-                        targetPath,
-                        barWindow.wpSnapshotPath,
-                        barWindow.wpMonitorSnapshotPath
-                    ]
-                    onExited: exitCode => {
-                        if (exitCode === 0 && typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
-                            Matugen.generate(barWindow.wpSnapshotPath);
-                        }
-                    }
                 }
 
                 function isVideo(p) {
@@ -238,7 +187,7 @@ ShellRoot {
                     if (!path) return;
                     if (!force && path === barWindow.currentWallpaperPath) return;
 
-                    let cleanPath = String(path).trim();
+                    let cleanPath = String(path);
                     let vid = barWindow.isVideo(cleanPath);
 
                     let slash = cleanPath.lastIndexOf("/");
@@ -358,56 +307,7 @@ ShellRoot {
                         DesktopMenuController.isMenuShuffle = false;
                     }
 
-                    let cleanPath = String(path).trim();
-                    let slash = cleanPath.lastIndexOf("/");
-                    let origName = cleanPath.substring(slash + 1);
-                    let dot = cleanPath.lastIndexOf(".");
-                    let ext = (dot !== -1 && dot > slash) ? cleanPath.substring(dot) : "";
-                    let dest = wpCopyDir + "/wallpaper" + ext;
-                    let histFile = wpCacheDir + "/history.txt";
-                    let vid = barWindow.isVideo(cleanPath);
-                    let snapshotPath = barWindow.wpSnapshotPath;
-                    let monSnapshotPath = barWindow.wpMonitorSnapshotPath;
-
-
-                    // awww backend: images handled by Wallpaper.setWallpaper via CLI.
-                    // Only persist state and render video through QML.
-                    let useAwww = Wallpaper.backend === "awww" && !vid;
-
-                    if (!useAwww) {
-                        Quickshell.execDetached(["bash", "-c",
-                            "mkdir -p '" + wpCopyDir + "'" +
-                            " && printf '%s' '" + cleanPath + "' > '" + wpStatePath + "'" +
-                            " && printf '%s' '" + origName + "' > '" + wpStatePath + "_name'" +
-                            " && cp -f '" + cleanPath + "' '" + dest + "'" +
-                            (vid ? "" : " && cp -f '" + cleanPath + "' '" + snapshotPath + "' && cp -f '" + cleanPath + "' '" + monSnapshotPath + "'") +
-                            " && ( HIST='" + histFile + "'; if [ -f \"$HIST\" ]; then grep -v -F -x '" + origName + "' \"$HIST\" > \"$HIST.tmp\" 2>/dev/null || true; printf '%s\n' '" + origName + "' | cat - \"$HIST.tmp\" > \"$HIST\" 2>/dev/null; rm -f \"$HIST.tmp\"; else printf '%s\n' '" + origName + "' > \"$HIST\"; fi )"
-                        ]);
-
-                        if (vid) {
-                            videoSnapshotProcess.targetPath = cleanPath;
-                            videoSnapshotProcess.running = false;
-                            videoSnapshotProcess.running = true;
-                        } else if (typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
-                            Matugen.generate(cleanPath);
-                        }
-
-                        barWindow._loadNew(cleanPath, true);
-                    } else {
-                        // awww image: persist state + snapshot for lock screen, skip QML render
-                        Quickshell.execDetached(["bash", "-c",
-                            "mkdir -p '" + wpCopyDir + "'" +
-                            " && printf '%s' '" + cleanPath + "' > '" + wpStatePath + "'" +
-                            " && printf '%s' '" + origName + "' > '" + wpStatePath + "_name'" +
-                            " && cp -f '" + cleanPath + "' '" + dest + "'" +
-                            " && cp -f '" + cleanPath + "' '" + snapshotPath + "'" +
-                            " && cp -f '" + cleanPath + "' '" + monSnapshotPath + "'" +
-                            " && ( HIST='" + histFile + "'; if [ -f \"$HIST\" ]; then grep -v -F -x '" + origName + "' \"$HIST\" > \"$HIST.tmp\" 2>/dev/null || true; printf '%s\n' '" + origName + "' | cat - \"$HIST.tmp\" > \"$HIST\" 2>/dev/null; rm -f \"$HIST.tmp\"; else printf '%s\n' '" + origName + "' > \"$HIST\"; fi )"
-                        ]);
-                        // Update in-memory state (a www already set via Wallpaper singleton)
-                        barWindow.currentWallpaperPath = cleanPath;
-
-                    }
+                    barWindow._loadNew(path, true);
                 }
 
                 function handleDrop(drop) {
@@ -428,15 +328,10 @@ ShellRoot {
                     let normX = scrW > 0 ? Math.max(0.0, Math.min(1.0, drop.x / scrW)) : 0.5;
                     let normY = scrH > 0 ? Math.max(0.0, Math.min(1.0, drop.y / scrH)) : 0.5;
 
-                    if (Wallpaper.backend === "awww" && !barWindow.isVideo(cleanPath)) {
-                        Wallpaper.setWallpaper(barWindow.screen.name, cleanPath, "random");
-                    } else {
-                        barWindow.changeWallpaper(cleanPath, {
-                            type: 2,
-                            originX: normX,
-                            originY: normY
+                    Wallpaper.requestWallpaper(barWindow.screen.name, cleanPath,
+                        Wallpaper.backend === "awww" && !barWindow.isVideo(cleanPath) ? "random" : {
+                            type: 2, originX: normX, originY: normY
                         });
-                    }
                 }
 
                 NumberAnimation {

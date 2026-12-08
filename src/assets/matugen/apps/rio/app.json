@@ -1,0 +1,14 @@
+{
+  "name": "Rio",
+  "category": "terminals",
+  "binaries": [
+    "rio"
+  ],
+  "output": "rio.toml",
+  "comment": "#",
+  "manual": "Install the theme link, then set theme = \"serpantinum\" in Rio config.toml.",
+  "install": {
+    "root": "config",
+    "file": "rio/themes/serpantinum.toml"
+  }
+}

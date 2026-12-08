@@ -1,0 +1,16 @@
+{
+  "name": "Bat",
+  "category": "tools",
+  "binaries": [
+    "bat",
+    "batcat"
+  ],
+  "output": "serpantinum.tmTheme",
+  "comment": "<!-- -->",
+  "manual": "Install the link, run bat cache --build, then choose --theme=Serpantinum. Rebuild the cache after palette changes.",
+  "install": {
+    "root": "config",
+    "file": "bat/themes/serpantinum.tmTheme"
+  },
+  "format": "plist"
+}

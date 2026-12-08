@@ -1,0 +1,14 @@
+[metadata]
+name = "Serpantinum"
+
+[colors]
+foreground = "{{text}}"
+background = "{{surface0}}"
+cursor_bg = "{{blue}}"
+cursor_fg = "{{on_blue}}"
+cursor_border = "{{blue}}"
+selection_fg = "{{on_yellow}}"
+selection_bg = "{{yellow}}"
+split = "{{surface1}}"
+ansi = ["{{surface1}}", "{{red}}", "{{blue}}", "{{peach}}", "{{green}}", "{{sapphire}}", "{{yellow}}", "{{subtext0}}"]
+brights = ["{{subtext1}}", "{{maroon}}", "{{sapphire}}", "{{pink}}", "{{yellow}}", "{{mauve}}", "{{pink}}", "{{text}}"]
