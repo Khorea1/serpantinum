@@ -46,6 +46,12 @@ The **Wallpaper carousel** in Settings → Theme is opt-in. It scans the selecte
 
 The notification settings offer **Classic, Material and Christmas** card appearances for standard, screenshot, weather and update notifications. Use `notifications.defaultStyle`, `notifications.screenshotStyle`, `notifications.weatherStyle` and `notifications.updateStyle` with `classic`, `material` or `christmas` (also available through Nix). Classic preserves the fork's existing square cards. Material uses rounded cards, larger spacing and a colored accent; Christmas adds static festive accents using the current palette. The styles apply to popups and history without changing notification actions, persistence or Do Not Disturb. Use the existing test notification button to preview the standard style.
 
+The dock launches a pinned application when clicked by default. To focus an
+existing window instead, set `dock.focusRunning = true` in the settings JSON;
+repeated clicks cycle matched windows, and unmatched applications still launch.
+Niri and Sway use their compositor IPC, Hyprland uses its native integration,
+and other Wayland compositors use foreign-toplevel support.
+
 > [!NOTE]
 > The instructions below select this fork. The upstream version notification is informational; it does not install an update to the fork.
 

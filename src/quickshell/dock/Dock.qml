@@ -181,13 +181,12 @@ Variants {
                     return Boolean(val);
                 }
 
-                property bool isNiri: false
-                property bool isSway: false
+                readonly property bool isNiri: NiriState.isNiri
+                readonly property bool isSway: SwayState.isSway
                 readonly property string myOutput: dockWindow.screen ? dockWindow.screen.name : ""
                 readonly property int niriActiveIndex: NiriState.activeIndexFor(myOutput)
                 readonly property var niriOccupiedMap: NiriState.occupiedFor(myOutput)
-                property int swayActiveIndex: 0
-                property var swayOccupiedMap: ({})
+                readonly property int swayActiveIndex: SwayState.activeIndexFor(myOutput)
 
                 property int activeIndex: {
                     let idx = -1;
@@ -196,7 +195,8 @@ Variants {
                     } else if (isSway) {
                         idx = swayActiveIndex;
                     } else if (typeof Hyprland !== "undefined") {
-                        const fw = Hyprland.focusedWorkspace;
+                        let monitor = Hyprland.monitors.values.find(mon => mon.name === myOutput);
+                        const fw = monitor ? monitor.activeWorkspace : Hyprland.focusedWorkspace;
                         if (!fw) return -1;
                         idx = fw.id - 1;
                     }
@@ -208,7 +208,7 @@ Variants {
                         return !!niriOccupiedMap[activeIndex];
                     }
                     if (isSway) {
-                        return !!swayOccupiedMap[activeIndex];
+                        return SwayState.workspaceBusyFor(myOutput);
                     }
                     if (typeof Hyprland !== "undefined") {
                         let ws = null;
@@ -242,56 +242,6 @@ Variants {
                 onEffectiveAutohideChanged: hideTimer.stop()
                 onActiveIndexChanged: hideTimer.stop()
 
-                Process {
-                    id: swayPoller
-                    running: false
-                    command: [
-                        "bash",
-                        "-c",
-                        "swaymsg -t get_workspaces -r 2>/dev/null || echo '[]'"
-                    ]
-                    stdout: StdioCollector {
-                        onStreamFinished: {
-                            try {
-                                let wsList = JSON.parse(this.text) || [];
-                                let occ = {};
-                                let activeIdx = 0;
-                                for (let i = 0; i < wsList.length; i++) {
-                                    let w = wsList[i];
-                                    let num = (w.num !== undefined && w.num > 0) ? w.num : parseInt(w.name);
-                                    let idx = (!isNaN(num) && num > 0) ? num - 1 : i;
-                                    if (w.focused) {
-                                        activeIdx = idx;
-                                    }
-                                    occ[idx] = true;
-                                }
-                                dockWindow.swayActiveIndex = activeIdx;
-                                dockWindow.swayOccupiedMap = occ;
-                            } catch (e) {}
-
-                            swayWaiter.running = false;
-                            if (dockWindow.isSway) {
-                                swayWaiter.running = true;
-                            }
-                        }
-                    }
-                }
-
-                Process {
-                    id: swayWaiter
-                    running: false
-                    command: [
-                        "bash",
-                        "-c",
-                        "swaymsg -t subscribe -m '[\"workspace\", \"window\"]' 2>/dev/null | grep -m 1 -E '\"change\"'"
-                    ]
-                    onExited: {
-                        swayPoller.running = false;
-                        if (dockWindow.isSway) {
-                            swayPoller.running = true;
-                        }
-                    }
-                }
 
                 readonly property bool isEffectivelyExclusive: dockWindow.initialized && dockEnabled && dockExclusive && !effectiveAutohide && !isFullscreenActive && !editMode && (dockAppsModel.count > 0)
                 readonly property int dockReservedSpace: Math.round(dockContainer.fullThickness + effectiveMargin)
@@ -442,28 +392,7 @@ Variants {
                 }
                 readonly property bool isBarSolid: barStyle === "solid" || barStyle === "fill"
 
-                readonly property bool isOsdFullscreen: (typeof OsdController !== "undefined") ? Boolean(OsdController.isFullscreen) : false
-                readonly property bool isToplevelFullscreen: {
-                    try {
-                        if (typeof ToplevelManager !== "undefined" && ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen) {
-                            let atl = ToplevelManager.activeToplevel;
-                            if (atl.screens && atl.screens.length > 0) {
-                                return atl.screens.indexOf(dockWindow.screen) !== -1;
-                            }
-                            return true;
-                        }
-                    } catch (e) {}
-                    return false;
-                }
-                readonly property bool isHyprlandFullscreen: {
-                    try {
-                        if (typeof Hyprland !== "undefined" && Hyprland.focusedWorkspace) {
-                            return Boolean(Hyprland.focusedWorkspace.hasFullscreen || (Hyprland.activeToplevel && Hyprland.activeToplevel.fullscreen));
-                        }
-                    } catch (e) {}
-                    return false;
-                }
-                readonly property bool isFullscreenActive: isOsdFullscreen || isToplevelFullscreen || isHyprlandFullscreen
+                readonly property bool isFullscreenActive: WindowTracker.fullscreenFor(dockWindow.screen)
 
                 readonly property bool isBarEffectivelyHidden: SurfaceRegistry.barHidden(dockWindow.screen, barAutohide || isFullscreenActive)
                 readonly property bool sameSideAsBar: (dockPosition === barPosition) && !isBarEffectivelyHidden
@@ -718,8 +647,9 @@ Variants {
                 }
 
                 function launchApp(desktopId) {
+                    if (rawDockSettings.focusRunning === true && WindowTracker.activateApp(desktopId)) return;
                     if (typeof DesktopEntries !== "undefined") {
-                        let entry = DesktopEntries.byId(desktopId);
+                        let entry = AppMatcher.entry(desktopId) || DesktopEntries.byId(desktopId);
                         if (entry) {
                             entry.execute();
                         }
@@ -727,22 +657,14 @@ Variants {
                 }
 
                 Component.onCompleted: {
-                    let de = (typeof SystemInfo !== "undefined" && SystemInfo.desktopEnv) ? SystemInfo.desktopEnv.toLowerCase() : "";
-                    dockWindow.isNiri = de.indexOf("niri") !== -1;
-                    dockWindow.isSway = de.indexOf("sway") !== -1;
-                    if (dockWindow.isNiri) {
-                        NiriState.subscribe();
-                    }
-                    if (dockWindow.isSway) {
-                        swayPoller.running = true;
-                    }
+                    WindowTracker.subscribe();
                     loadApps();
                     loadAllDesktopApps();
                     initTimer.start();
                 }
 
                 Component.onDestruction: {
-                    if (dockWindow.isNiri) NiriState.unsubscribe();
+                    WindowTracker.unsubscribe();
                 }
 
                 onConfigRevisionChanged: loadApps()

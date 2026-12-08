@@ -47,6 +47,30 @@ function reduce(state, event) {
     } else if ((p = event.WindowOpenedOrChanged) && p.window && Number.isInteger(p.window.id)) {
         next.windows = Object.assign({}, state.windows);
         next.windows[p.window.id] = p.window;
+        if (p.window.is_focused) {
+            for (let key of Object.keys(next.windows)) {
+                if (next.windows[key].id !== p.window.id && next.windows[key].is_focused)
+                    next.windows[key] = Object.assign({}, next.windows[key], { is_focused: false });
+            }
+        }
+    } else if ((p = event.WindowFocusChanged)) {
+        next.windows = {};
+        for (let key of Object.keys(state.windows)) {
+            let win = state.windows[key];
+            next.windows[key] = Object.assign({}, win, { is_focused: win.id === p.id });
+        }
+    } else if ((p = event.WindowUrgencyChanged) && state.windows[p.id]) {
+        next.windows = Object.assign({}, state.windows);
+        next.windows[p.id] = Object.assign({}, state.windows[p.id], { is_urgent: p.urgent });
+    } else if ((p = event.WindowFocusTimestampChanged) && state.windows[p.id]) {
+        next.windows = Object.assign({}, state.windows);
+        next.windows[p.id] = Object.assign({}, state.windows[p.id], { focus_timestamp: p.focus_timestamp });
+    } else if ((p = event.WindowLayoutsChanged) && Array.isArray(p.changes)) {
+        next.windows = Object.assign({}, state.windows);
+        for (let change of p.changes) {
+            if (state.windows[change[0]])
+                next.windows[change[0]] = Object.assign({}, state.windows[change[0]], { layout: change[1] });
+        }
     } else if ((p = event.WindowClosed) && Number.isInteger(p.id)) {
         next.windows = Object.assign({}, state.windows);
         delete next.windows[p.id];

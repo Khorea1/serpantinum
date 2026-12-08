@@ -38,14 +38,7 @@ Variants {
 
             property bool shouldHideForRedact: isRedacting && hideBarInRedactor
 
-            property var activeToplevel: ToplevelManager.activeToplevel
-            property bool isFullscreenActive: {
-                if (!activeToplevel || !activeToplevel.fullscreen) return false;
-                if (activeToplevel.screens && activeToplevel.screens.length > 0) {
-                    return activeToplevel.screens.indexOf(barWindow.screen) !== -1;
-                }
-                return true;
-            }
+            readonly property bool isFullscreenActive: WindowTracker.fullscreenFor(barWindow.screen)
 
             onIsFullscreenActiveChanged: {
                 if (barWindow.isFullscreenActive) {
@@ -75,10 +68,13 @@ Variants {
             }
 
             Component.onCompleted: {
+                WindowTracker.subscribe();
                 if (typeof Config !== "undefined" && Config.dataReady) {
                     barWindow.configRevision++;
                 }
             }
+
+            Component.onDestruction: WindowTracker.unsubscribe()
 
             property string barStyle: {
                 let dummy = configRevision;

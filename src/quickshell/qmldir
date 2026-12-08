@@ -56,6 +56,9 @@ singleton DateTime 1.0 singletons/system/DateTime.qml
 singleton FirstLaunch 1.0 singletons/system/FirstLaunch.qml
 singleton I18n 1.0 singletons/system/I18n.qml
 singleton NiriState 1.0 singletons/system/NiriState.qml
+singleton AppMatcher 1.0 singletons/system/AppMatcher.qml
+singleton SwayState 1.0 singletons/system/SwayState.qml
+singleton WindowTracker 1.0 singletons/system/WindowTracker.qml
 singleton SurfaceRegistry 1.0 singletons/system/SurfaceRegistry.qml
 singleton NotesStore 1.0 singletons/system/NotesStore.qml
 singleton SysNotif 1.0 singletons/system/SysNotif.qml

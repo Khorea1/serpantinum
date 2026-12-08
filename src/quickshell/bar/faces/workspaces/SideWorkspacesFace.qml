@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Hyprland
-import Quickshell.Io
 import "../../../reusables"
 import "../../../"
 import "../../"
@@ -18,24 +17,25 @@ Item {
     readonly property bool moduleActive: module ? module.moduleActive : true
 
     readonly property bool isNiri: NiriState.isNiri
-    property bool isSway: false
+    readonly property bool isSway: SwayState.isSway
     readonly property string myOutput: (barWindow && barWindow.screen) ? barWindow.screen.name : ""
     readonly property int niriActiveIndex: NiriState.activeIndexFor(myOutput)
     readonly property var niriOccupiedMap: NiriState.occupiedFor(myOutput)
     readonly property int niriMaxIndex: NiriState.maxIndexFor(myOutput)
-    property bool niriSubscribed: false
+    readonly property var backend: isNiri ? NiriState : (isSway ? SwayState : null)
+    property bool stateSubscribed: false
     property bool subscriptionReady: false
 
-    function syncNiriSubscription() {
+    function syncSubscription() {
         if (!subscriptionReady) return;
-        let want = isNiri && moduleActive;
-        if (want === niriSubscribed) return;
-        niriSubscribed = want;
-        if (want) NiriState.subscribe();
-        else NiriState.unsubscribe();
+        let want = backend !== null && moduleActive;
+        if (want === stateSubscribed) return;
+        stateSubscribed = want;
+        if (want) backend.subscribe();
+        else backend.unsubscribe();
     }
-    property int swayActiveIndex: 0
-    property var swayOccupiedMap: ({})
+    readonly property int swayActiveIndex: SwayState.activeIndexFor(myOutput)
+    readonly property var swayOccupiedMap: SwayState.occupiedFor(myOutput)
 
     property int configRevision: 0
 
@@ -78,7 +78,7 @@ Item {
         return 8;
     }
 
-    property int workspaceCount: Math.max(2, baseWorkspaceCount, activeIndex + 1, isNiri ? niriMaxIndex + 1 : 0)
+    property int workspaceCount: Math.max(2, baseWorkspaceCount, activeIndex + 1, isNiri ? niriMaxIndex + 1 : (isSway ? SwayState.maxIndexFor(myOutput) + 1 : 0))
 
     property bool hideEmptyWorkspaces: {
         let dummy = configRevision;
@@ -164,7 +164,6 @@ Item {
         if (isNiri) {
             Quickshell.execDetached(["niri", "msg", "action", "focus-workspace", wsId.toString()]);
         } else if (isSway) {
-            swayActiveIndex = index;
             Quickshell.execDetached(["swaymsg", "workspace", "number", wsId.toString()]);
         } else {
             Hyprland.dispatch("hl.dsp.focus({ workspace = " + wsId + " })");
@@ -178,7 +177,8 @@ Item {
         } else if (isSway) {
             idx = swayActiveIndex;
         } else {
-            const fw = Hyprland.focusedWorkspace;
+            let monitor = Hyprland.monitors.values.find(mon => mon.name === myOutput);
+            const fw = monitor ? monitor.activeWorkspace : Hyprland.focusedWorkspace;
             if (!fw) return -1;
             idx = fw.id - 1;
         }
@@ -187,84 +187,16 @@ Item {
 
     Component.onCompleted: {
         subscriptionReady = true;
-        let de = SystemInfo.desktopEnv ? SystemInfo.desktopEnv.toLowerCase() : "";
-        root.isSway = de.indexOf("sway") !== -1;
-        syncNiriSubscription();
-        if (root.isSway && root.moduleActive) {
-            swayPoller.running = true;
-        }
+        syncSubscription();
         syncModel();
     }
 
     Component.onDestruction: {
-        if (niriSubscribed) NiriState.unsubscribe();
+        if (stateSubscribed && backend) backend.unsubscribe();
     }
 
-    onIsNiriChanged: syncNiriSubscription()
-
-    onModuleActiveChanged: {
-        syncNiriSubscription();
-        if (!moduleActive) {
-            if (isSway) {
-                swayPoller.running = false;
-                swayWaiter.running = false;
-            }
-        } else if (isSway) {
-            swayPoller.running = false;
-            swayPoller.running = true;
-        }
-    }
-
-    Process {
-        id: swayPoller
-        running: false
-        command: [
-            "bash",
-            "-c",
-            "swaymsg -t get_workspaces -r 2>/dev/null || echo '[]'"
-        ]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    let wsList = JSON.parse(this.text) || [];
-                    let occ = {};
-                    let activeIdx = 0;
-                    for (let i = 0; i < wsList.length; i++) {
-                        let w = wsList[i];
-                        let num = (w.num !== undefined && w.num > 0) ? w.num : parseInt(w.name);
-                        let idx = (!isNaN(num) && num > 0) ? num - 1 : i;
-                        if (w.focused) {
-                            activeIdx = idx;
-                        }
-                        occ[idx] = true;
-                    }
-                    root.swayActiveIndex = activeIdx;
-                    root.swayOccupiedMap = occ;
-                } catch (e) {}
-
-                swayWaiter.running = false;
-                if (root.moduleActive && root.isSway) {
-                    swayWaiter.running = true;
-                }
-            }
-        }
-    }
-
-    Process {
-        id: swayWaiter
-        running: false
-        command: [
-            "bash",
-            "-c",
-            "swaymsg -t subscribe -m '[\"workspace\", \"window\"]' 2>/dev/null | grep -m 1 -E '\"change\"'"
-        ]
-        onExited: {
-            swayPoller.running = false;
-            if (root.moduleActive && root.isSway) {
-                swayPoller.running = true;
-            }
-        }
-    }
+    onBackendChanged: syncSubscription()
+    onModuleActiveChanged: syncSubscription()
 
     property real targetHeight: (moduleActive && workspaceCount > 0 && faceLoader.item) ? faceLoader.item.implicitHeight + s(isCompact ? 18 : 22) : 0
     implicitHeight: targetHeight
