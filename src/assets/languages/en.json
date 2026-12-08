@@ -212,6 +212,10 @@
       "start": "Start"
     },
     "general": {
+      "bluetooth_pairing_agent": {
+        "title": "Bluetooth pairing agent",
+        "desc": "Show pairing requests using the optional serpantinum-core Bluetooth agent"
+      },
       "language": {
         "title": "Language",
         "desc": "Select system interface language"
@@ -620,6 +624,9 @@
         "picker_classic": "Classic",
         "picker_grid": "Grid",
         "picker_gallery": "Gallery",
+        "search_provider_title": "Wallpaper search provider",
+        "search_provider_desc": "Choose where to search for wallpapers online",
+        "search_provider_web": "Web search",
         "select_wallpaper": "Select wallpaper",
         "no_wallpaper_selected": "No wallpaper selected",
         "select": "Wallpaper"
@@ -1058,6 +1065,20 @@
     "lyrics": "Lyrics"
   },
   "network": {
+    "bluetooth": {
+      "agent": {
+        "pair_title": "Pair with {name}?",
+        "confirm_body": "Confirm that the code {code} matches the one shown on {name}",
+        "authorize_body": "Allow {name} to pair with this computer?",
+        "service_title": "Allow {name} to connect?",
+        "service_body": "{name} wants to access a Bluetooth service",
+        "display_title": "Pair with {name}",
+        "type_code": "Type {code} on {name}",
+        "pin_unsupported": "{name} requires a PIN code. Pair it using bluetoothctl",
+        "accept": "Accept",
+        "reject": "Reject"
+      }
+    },
     "tabs": {
       "ethernet": "Ethernet",
       "wifi": "Wi-fi",
@@ -1358,6 +1379,10 @@
       "apply": "Apply wallpaper"
     },
     "notifications": {
+      "download_failed": "Download failed",
+      "search_rate_limited": "Search rate limited, try again soon",
+      "search_failed": "Search failed",
+      "no_search_results": "No results found",
       "downloading": "Downloading wallpaper...",
       "type_to_search": "Type something to search...",
       "search_paused": "Search paused",
@@ -1471,6 +1496,8 @@
       "weather": "Weather",
       "image": "Image",
       "video": "Video",
+      "uptime": "Uptime",
+      "calendar": "Calendar",
       "visualizer": "Visualizer",
       "user": "User",
       "usage": "Usage",
@@ -1494,7 +1521,21 @@
       "materialAnalog": "Material Analog",
       "lumen": "Lumen",
       "lyrics": "Lyrics",
-      "simpleLyrics": "Simple Lyrics"
+      "simpleLyrics": "Simple Lyrics",
+      "month": "Month"
+    },
+    "uptime": {
+      "title": "Uptime",
+      "started": "Started",
+      "today": "On today",
+      "machine": "Machine",
+      "days": "d",
+      "hours": "h",
+      "minutes": "min"
+    },
+    "calendarFace": {
+      "dayOfYear": "Day {day} / {total}",
+      "week": "Week {week}"
     },
     "presets": {
       "minimal": {

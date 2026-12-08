@@ -447,6 +447,27 @@ QtObject {
                 "default": { file: "faces/user/UserFace.qml", icon: "1", label: I18n.t("widgets.variants.default") }
             }
         },
+        "uptime": {
+            name: I18n.t("widgets.types.uptime", "Uptime"),
+            icon: String.fromCodePoint(0xF0150),
+            defaultWidth: 280,
+            defaultHeight: 280,
+            defaultVariant: "default",
+            variants: {
+                "default": { file: "faces/uptime/UptimeFace.qml", icon: "1", label: I18n.t("widgets.variants.default", "Default") }
+            }
+        },
+        "calendar": {
+            name: I18n.t("widgets.types.calendar", "Calendar"),
+            icon: String.fromCodePoint(0xF00ED),
+            defaultWidth: 280,
+            defaultHeight: 300,
+            defaultVariant: "default",
+            variants: {
+                "default": { file: "faces/calendar/CalendarFace.qml", icon: "1", label: I18n.t("widgets.variants.default", "Default") },
+                "month": { file: "faces/calendar/CalendarFaceMonth.qml", icon: "2", defaultWidth: 300, defaultHeight: 320, label: I18n.t("widgets.variants.month", "Month") }
+            }
+        },
         "cpu": {
             name: I18n.t("quickactions.systemusage.cpu"),
             icon: String.fromCodePoint(0xF035B),
@@ -754,9 +775,11 @@ QtObject {
         return types[type] ? types[type].defaultVariant : "";
     }
 
-    function defaultSize(type) {
+    function defaultSize(type, variant) {
         let t = types[type];
         if (!t) return { w: 250, h: 120 };
+        let v = variant && t.variants ? t.variants[variant] : null;
+        if (v && v.defaultWidth && v.defaultHeight) return { w: v.defaultWidth, h: v.defaultHeight };
         return {
             w: t.defaultWidth || 250,
             h: t.defaultHeight || 120

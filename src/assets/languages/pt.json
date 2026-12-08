@@ -199,6 +199,10 @@
       "start": "Iniciar"
     },
     "general": {
+      "bluetooth_pairing_agent": {
+        "title": "Agente de emparelhamento Bluetooth",
+        "desc": "Mostrar solicitações de emparelhamento usando o agente Bluetooth opcional do serpantinum-core"
+      },
       "language": {
         "title": "Idioma",
         "desc": "Selecione o idioma da interface"
@@ -604,6 +608,9 @@
         "picker_classic": "Clássico",
         "picker_grid": "Grade",
         "picker_gallery": "Galeria",
+        "search_provider_title": "Provedor de busca de papéis de parede",
+        "search_provider_desc": "Escolha onde pesquisar papéis de parede online",
+        "search_provider_web": "Pesquisa na web",
         "select_wallpaper": "Selecionar papel de parede",
         "no_wallpaper_selected": "Nenhum papel de parede selecionado",
         "select": "Papel de parede"
@@ -996,6 +1003,20 @@
     "lyrics": "Letra"
   },
   "network": {
+    "bluetooth": {
+      "agent": {
+        "pair_title": "Emparelhar com {name}?",
+        "confirm_body": "Confirme que o código {code} corresponde ao exibido em {name}",
+        "authorize_body": "Permitir que {name} emparelhe com este computador?",
+        "service_title": "Permitir que {name} se conecte?",
+        "service_body": "{name} deseja acessar um serviço Bluetooth",
+        "display_title": "Emparelhar com {name}",
+        "type_code": "Digite {code} em {name}",
+        "pin_unsupported": "{name} requer um código PIN. Emparelhe usando bluetoothctl",
+        "accept": "Aceitar",
+        "reject": "Recusar"
+      }
+    },
     "tabs": {
       "ethernet": "Ethernet",
       "wifi": "Wi-Fi",
@@ -1203,6 +1224,10 @@
       "apply": "Aplicar papel de parede"
     },
     "notifications": {
+      "download_failed": "Falha no download",
+      "search_rate_limited": "Limite de busca atingido, tente novamente em breve",
+      "search_failed": "Falha na busca",
+      "no_search_results": "Nenhum resultado encontrado",
       "downloading": "Baixando papel de parede...",
       "type_to_search": "Digite algo para pesquisar...",
       "search_paused": "Pesquisa pausada",
@@ -1316,6 +1341,8 @@
       "weather": "Clima",
       "image": "Imagem",
       "video": "Vídeo",
+      "uptime": "Tempo ativo",
+      "calendar": "Calendário",
       "visualizer": "Visualizador",
       "user": "Usuário",
       "usage": "Uso",
@@ -1339,7 +1366,21 @@
       "materialAnalog": "Material analógico",
       "lumen": "Lúmen",
       "lyrics": "Letra",
-      "simpleLyrics": "Letra simples"
+      "simpleLyrics": "Letra simples",
+      "month": "Mês"
+    },
+    "uptime": {
+      "title": "Tempo ativo",
+      "started": "Iniciado",
+      "today": "Hoje",
+      "machine": "Máquina",
+      "days": "d",
+      "hours": "h",
+      "minutes": "min"
+    },
+    "calendarFace": {
+      "dayOfYear": "Dia {day} / {total}",
+      "week": "Semana {week}"
     },
     "presets": {
       "minimal": {

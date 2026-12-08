@@ -1029,7 +1029,7 @@ Scope {
                                 }
 
                                 function getDefaultSize(loaderItem) {
-                                    let defSize = WidgetRegistry.defaultSize(widgetProxy.wType);
+                                    let defSize = WidgetRegistry.defaultSize(widgetProxy.wType, widgetProxy.wVariant);
                                     let defW = defSize.w;
                                     let defH = defSize.h;
                                     if (loaderItem && loaderItem.minAspect !== undefined && loaderItem.maxAspect !== undefined && loaderItem.minAspect === loaderItem.maxAspect && loaderItem.minAspect > 0) {
@@ -1052,6 +1052,7 @@ Scope {
                                     savedAspects[widgetProxy.wVariant] = currentAspect;
 
                                     let targetAspect = savedAspects[variantId];
+                                    let previousVariant = widgetProxy.wVariant;
 
                                     model.wVariant = variantId;
 
@@ -1061,6 +1062,11 @@ Scope {
                                         let newW = Math.max(10, newH * targetAspect);
                                         model.wWidth = newW;
                                         model.wHeight = newH;
+                                    } else if ((WidgetRegistry.types[widgetProxy.wType].variants[variantId] || {}).defaultWidth
+                                               || (WidgetRegistry.types[widgetProxy.wType].variants[previousVariant] || {}).defaultWidth) {
+                                        let size = WidgetRegistry.defaultSize(widgetProxy.wType, variantId);
+                                        model.wWidth = size.w;
+                                        model.wHeight = size.h;
                                     }
 
                                     WidgetSync.setVariant(redactorWindow.safeMonitorName, String(widgetProxy.wId), variantId);
@@ -2260,7 +2266,7 @@ Scope {
                                     let type = item.wType || item.type || "time";
                                     let variant = item.wVariant || item.variant || WidgetRegistry.defaultVariant(type);
                                     let sVal = item.wScale !== undefined ? parseFloat(item.wScale) : 1.0;
-                                    let defSize = WidgetRegistry.defaultSize(type);
+                                    let defSize = WidgetRegistry.defaultSize(type, variant);
                                     let defW = defSize.w;
                                     let defH = defSize.h;
                                     let w = item.wWidth !== undefined ? parseFloat(item.wWidth) : defW * sVal;
