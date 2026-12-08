@@ -40,6 +40,9 @@ Item {
     property var srcNameLookup: ({})
     property int cacheVersion: 0
     property int searchSessionId: 0
+    property string searchStatus: "idle"
+    property bool downloadFailed: false
+    property bool moreSearchRequested: false
 
     property bool isDownloadingWallpaper: false
     property string currentDownloadName: ""
@@ -215,9 +218,34 @@ Item {
             window.isDownloadingWallpaper = false;
             if (exitCode === 0) {
                 window.setWallpaperOnMonitors(targetDestFile, targetTransition);
+            } else {
+                window.downloadFailed = true;
             }
         }
     }
+    Process {
+        id: searchProcess
+        running: false
+        stdinEnabled: true
+        property int activeSession: 0
+        stdout: SplitParser {
+            onRead: (data) => {
+                try {
+                    let message = JSON.parse(data);
+                    if (message.sessionId === searchProcess.activeSession && message.type === "status") {
+                        window.searchStatus = message.state;
+                        window.moreSearchRequested = false;
+                        if (message.state === "waiting") Qt.callLater(window.maybeRequestMoreSearch);
+                    }
+                } catch (e) {}
+            }
+        }
+        onExited: (exitCode) => {
+            if (activeSession === window.searchSessionId && window.searchStatus === "searching")
+                window.searchStatus = exitCode === 0 ? "done" : "error";
+        }
+    }
+
 
     Connections {
         target: Wallpaper
@@ -460,7 +488,7 @@ Item {
         if (window.currentFilter === "Search" && window.hasSearched) {
             let alreadyExists = window.isDownloaded(safeFileName);
             let destFile = window.srcDir + "/" + safeFileName;
-            let mapFile = Caching.getCacheDir("wallpaper") + "/search_map.txt";
+            window.downloadFailed = false;
 
             if (alreadyExists) {
                 window.setWallpaperOnMonitors(destFile, randomTransition);
@@ -468,25 +496,11 @@ Item {
                 window.isDownloadingWallpaper = true;
                 window.currentDownloadName = safeFileName;
 
-                let downloadScript =
-                    "URL=$(awk -F'|' -v fname=\"$1\" '$1 == fname {print $2; exit}' \"$2\")\n" +
-                    "if [ -n \"$URL\" ]; then\n" +
-                    "  curl -s -L -A 'Mozilla/5.0' \"$URL\" -o \"$3.tmp\"\n" +
-                    "  if file \"$3.tmp\" | grep -iq 'webp'; then\n" +
-                    "    magick \"$3.tmp\" \"$3\" 2>/dev/null || convert \"$3.tmp\" \"$3\" 2>/dev/null || mv \"$3.tmp\" \"$3\"\n" +
-                    "    rm -f \"$3.tmp\"\n" +
-                    "  else\n" +
-                    "    mv \"$3.tmp\" \"$3\"\n" +
-                    "  fi\n" +
-                    "  exit 0\n" +
-                    "fi\n" +
-                    "exit 1\n";
-
                 wallpaperDownloader.targetDestFile = destFile;
                 wallpaperDownloader.targetTransition = randomTransition;
                 wallpaperDownloader.command = [
-                    "bash", "-c", downloadScript, "_",
-                    safeFileName, mapFile, destFile
+                    "python3", window.scriptDir + "/download_wallpaper.py",
+                    "--cache-dir", Caching.getCacheDir("wallpaper"), "--filename", safeFileName, "--dest", destFile
                 ];
                 wallpaperDownloader.running = true;
             }
@@ -619,14 +633,19 @@ Item {
                              (window.currentFilter === "Search" && searchFolderModel.status === FolderListModel.Loading)
 
     property bool showSpinner: window.isDownloadingWallpaper ||
-                               (window.currentFilter === "Search" && window.hasSearched && !window.isSearchPaused) ||
+                               (window.currentFilter === "Search" && window.searchStatus === "searching" && !window.isSearchPaused) ||
                                (window.currentFilter !== "Search" && window.isLoading)
 
     property string currentNotification: {
+        if (window.downloadFailed) return I18n.t("wallpaper.notifications.download_failed", "Download failed");
         if (window.isDownloadingWallpaper) return I18n.t("wallpaper.notifications.downloading");
         if (window.currentFilter === "Search") {
             if (!window.hasSearched) return I18n.t("wallpaper.notifications.type_to_search");
             if (window.isSearchPaused) return I18n.t("wallpaper.notifications.search_paused");
+            if (window.searchStatus === "rate_limited") return I18n.t("wallpaper.notifications.search_rate_limited", "Search rate limited, try again soon");
+            if (window.searchStatus === "error") return I18n.t("wallpaper.notifications.search_failed", "Search failed");
+            if (window.searchStatus === "empty" || (window.searchStatus === "done" && window.visibleItemCount === 0)) return I18n.t("wallpaper.notifications.no_search_results", "No results found");
+            if (window.searchStatus === "done") return "";
             if (window.visibleItemCount === 0) return I18n.t("wallpaper.notifications.searching_ddg");
             return I18n.t("wallpaper.notifications.generating_thumbnails");
         }
@@ -668,6 +687,15 @@ Item {
         window.visibleItemCount = displayModel.count;
     }
 
+    function maybeRequestMoreSearch() {
+        if (window.currentFilter !== "Search" || window.isSearchPaused || !searchProcess.running ||
+                window.searchStatus !== "waiting" || window.moreSearchRequested) return;
+        if (displayModel.count === 0 || displayModel.count - 1 - Math.max(0, view.currentIndex) <= 10) {
+            window.moreSearchRequested = true;
+            searchProcess.write("more 20\n");
+        }
+    }
+
     function triggerOnlineSearch() {
         if (searchInput.text.trim() === "" || window.isApplying) return;
 
@@ -698,16 +726,22 @@ Item {
         let rawSearchDir = decodeURIComponent(window.searchDir.replace(/^file:\/\//, ""));
         let currentSession = window.searchSessionId;
 
-        Quickshell.execDetached([
-            window.scriptDir + "/trigger_search.sh",
-            window.searchQuery,
-            String(currentSession),
-            rawSearchDir,
-            Caching.getCacheDir("wallpaper"),
-            Caching.getRunDir("wallpaper"),
-            Caching.logDir,
-            Caching.serpantinumDir + "/scripts/wallpaper/ddg_search.sh"
-        ]);
+        searchProcess.running = false;
+        searchProcess.activeSession = currentSession;
+        window.searchStatus = "searching";
+        window.downloadFailed = false;
+        let provider = Config.getSetting("wallpaperSearchProvider", "ddg") === "wallhaven" ? "wallhaven" : "ddg";
+        let dpr = Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1;
+        searchProcess.command = [
+            "python3", "-u", window.scriptDir + "/search_worker.py",
+            "--query", window.searchQuery, "--session", String(currentSession),
+            "--provider", provider, "--search-dir", rawSearchDir,
+            "--cache-dir", Caching.getCacheDir("wallpaper"), "--run-dir", Caching.getRunDir("wallpaper"),
+            "--width", String(Math.max(1, Math.round(Screen.width * dpr))),
+            "--height", String(Math.max(1, Math.round(Screen.height * dpr))),
+            "--max-results", "0", "--max-pages", "0", "--batch-size", "20", "--on-demand"
+        ];
+        searchProcess.running = true;
         view.forceActiveFocus();
     }
 
@@ -1432,6 +1466,7 @@ Item {
     }
 
     function selectionChanged(currentIndex) {
+        window.maybeRequestMoreSearch();
         window.isItemAnimating = true; itemAnimationTimer.restart();
 
         if (window.currentFilter === "Search") {

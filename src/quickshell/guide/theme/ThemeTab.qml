@@ -1368,6 +1368,38 @@ Item {
 
             SettingsRow {
                 rootObj: themeTabRoot.rootObj
+                settingId: "wallpaper_search_provider"
+                icon: "󰍉"
+                title: I18n.t("guide.theme.wallpaper.search_provider_title")
+                description: I18n.t("guide.theme.wallpaper.search_provider_desc")
+                searchKeywords: "wallpaper search provider web duckduckgo bing wallhaven"
+
+                Dropdown {
+                    Layout.preferredWidth: rootObj.s(180)
+                    Layout.preferredHeight: rootObj.s(32)
+                    Layout.alignment: Qt.AlignVCenter
+                    readonly property var providerIds: ["ddg", "wallhaven"]
+                    options: [I18n.t("guide.theme.wallpaper.search_provider_web"), "Wallhaven"]
+                    currentIndex: Math.max(0, providerIds.indexOf(Config.getSetting("wallpaperSearchProvider", "ddg")))
+                    fuzzySearch: false
+                    fontFamily: ThemeBackend.fontFamily
+                    accentColor: ThemeBackend.mauve
+                    baseColor: ThemeBackend.surface0
+                    hoverColor: ThemeBackend.surface1
+                    dropdownColor: ThemeBackend.surface0
+                    borderColor: Qt.alpha(ThemeBackend.surface2, 0.6)
+                    textColor: ThemeBackend.text
+                    activeTextColor: ThemeBackend.crust
+                    cornerRadius: ThemeBackend.borderRadius
+                    fontPixelSize: rootObj.s(11)
+                    onSelected: function(index, value) {
+                        if (index >= 0 && index < providerIds.length) Config.setSetting("wallpaperSearchProvider", providerIds[index]);
+                    }
+                }
+            }
+
+            SettingsRow {
+                rootObj: themeTabRoot.rootObj
                 settingId: "wallpaper_carousel"
                 icon: "󰒝"
                 title: I18n.t("guide.theme.wallpaper.carousel_title")
