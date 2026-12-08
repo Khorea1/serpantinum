@@ -81,6 +81,15 @@ collector; hotplug can therefore produce a different traffic reading. This
 backend is experimental until tested on the target Wayland session. Audio,
 gamma, clipboard, compositor state and brightness keep their existing backends.
 
+### Optional Bluetooth pairing agent
+
+Install [`serpantinum-core` v0.10.0](https://github.com/ilyamiro/serpantinum-core/tree/v0.10.0)
+separately and make it available on `PATH`, then enable **Guide → General → Bluetooth
+pairing agent**. This is off by default and does not install the core daemon.
+When enabled, the agent registers as BlueZ's default pairing agent and presents
+confirmation requests as notifications. Rejected, dismissed, locked-screen and
+timed-out requests are not accepted. Disable it to release the agent.
+
 ### App theming
 
 Open **Settings → Theme → App theming**. The page lists installed applications,

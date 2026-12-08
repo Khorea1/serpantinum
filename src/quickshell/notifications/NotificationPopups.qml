@@ -235,6 +235,7 @@ PanelWindow {
                         source: {
                             let app = (model.appName || "").toLowerCase();
                             if (app === "weather") return "types/Weather.qml";
+                            if (app === "bluetooth") return "types/Bluetooth.qml";
                             if (app === "screenshot" || app === "screen recorder") return "types/Screenshot.qml";
                             return "types/Default.qml";
                         }

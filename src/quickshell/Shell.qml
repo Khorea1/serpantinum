@@ -1,8 +1,19 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import "widgets"
 
 ShellRoot {
+    id: shellRoot
+    property bool bluetoothAgentUnavailable: false
+    readonly property bool bluetoothPairingAgentEnabled: Config.dataReady && Config.getSetting("network.bluetooth.pairingAgent", false) === true
+
+    onBluetoothPairingAgentEnabledChanged: {
+        if (!bluetoothPairingAgentEnabled) {
+            btAgentRestartTimer.stop();
+            bluetoothAgentUnavailable = false;
+        }
+    }
     readonly property bool performanceMode: !!(Config.getSetting("general", {}).performance)
     readonly property bool quickactionsEnabled: Config.getSetting("general", {}).quickactions !== false
     readonly property bool dockEnabled: Config.getSetting("dock", {}).enabled !== false
@@ -37,6 +48,27 @@ ShellRoot {
         active: !performanceMode
         sourceComponent: Idle {}
     }
+    Process {
+        id: btAgentProc
+        running: shellRoot.bluetoothPairingAgentEnabled && !shellRoot.bluetoothAgentUnavailable && !btAgentRestartTimer.running
+        command: ["sh", "-c", "command -v serpantinum-core >/dev/null 2>&1 || exit 127; exec serpantinum-core bluetooth agent"]
+        onExited: function(exitCode) {
+            if (!shellRoot.bluetoothPairingAgentEnabled) return;
+            if (exitCode === 127 || exitCode === 2) {
+                shellRoot.bluetoothAgentUnavailable = true;
+                console.warn("Bluetooth pairing agent requires serpantinum-core with bluetooth agent support");
+            } else {
+                btAgentRestartTimer.restart();
+            }
+        }
+    }
+
+    Timer {
+        id: btAgentRestartTimer
+        interval: 10000
+        repeat: false
+    }
+
     Variants {
         model: performanceMode ? [] : Quickshell.screens
         delegate: WidgetLoader {

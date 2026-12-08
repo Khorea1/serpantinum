@@ -479,6 +479,23 @@ Item {
 
             SettingsRow {
                 rootObj: generalTabRoot.rootObj
+                icon: "󰂯"
+                title: I18n.t("guide.general.bluetooth_pairing_agent.title", "Bluetooth pairing agent")
+                description: I18n.t("guide.general.bluetooth_pairing_agent.desc", "Show pairing requests using the optional serpantinum-core Bluetooth agent")
+                searchKeywords: "bluetooth pairing agent passkey pin confirm authorization bluez"
+
+                Toggle {
+                    checked: Config.getSetting("network.bluetooth.pairingAgent", false) === true
+                    accentColor: ThemeBackend.mauve
+                    baseColor: ThemeBackend.surface1
+                    handleColor: ThemeBackend.crust
+                    handleOffColor: ThemeBackend.text
+                    onToggled: function(c) { if (Config.dataReady) Config.setSetting("network.bluetooth.pairingAgent", c); }
+                }
+            }
+
+            SettingsRow {
+                rootObj: generalTabRoot.rootObj
                 icon: "󰝟"
                 title: I18n.t("guide.general.mutesfx.title") || "Mute SFX"
                 description: I18n.t("guide.general.mutesfx.desc") || "Disable user interface sound effects"
