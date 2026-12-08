@@ -82,8 +82,8 @@ Item {
         let guideDir = (typeof Caching !== "undefined") ? Caching.getCacheDir("guide") : "";
         let appName = I18n.t("updater.notification.app_name");
         let actionText = I18n.t("updater.notification.action_open_guide");
-        let notifTitle = I18n.t("updater.notification.update_available_title", { "remote": root.remoteVersion });
-        let notifBody = I18n.t("updater.notification.update_available_body", { "local": root.localVersion });
+        let notifTitle = I18n.t("updater.notification.upstream_available_title", { "remote": root.remoteVersion });
+        let notifBody = I18n.t("updater.notification.upstream_available_body", { "local": root.localVersion });
         let actionArg = "default=" + actionText;
 
         let script = 'if command -v notify-send >/dev/null 2>&1; then ' +

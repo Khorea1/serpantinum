@@ -884,9 +884,15 @@
     }
   },
   "updater": {
+    "upstream_title": "Atualização do projeto original disponível: v{remote}",
+    "fork_update_note": "As versões do projeto original não atualizam esta fork. Para atualizar, execute o instalador de uma cópia revisada da fork.",
+    "upstream_changelog": "Novidades do projeto original",
+    "fork_repository": "Repositório da fork",
     "notification": {
       "app_name": "Atualização",
       "action_open_guide": "Abrir guia",
+      "upstream_available_title": "Atualização do projeto original disponível: v{remote}",
+      "upstream_available_body": "Versão atual da fork: v{local}. Abra o guia para mais detalhes.",
       "update_available_title": "Atualização disponível: v{remote}",
       "update_available_body": "Versão atual: v{local}. Clique para ver as novidades e atualizar."
     }

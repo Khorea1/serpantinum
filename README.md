@@ -47,7 +47,7 @@ The **Wallpaper carousel** in Settings → Theme is opt-in. It scans the selecte
 The notification settings offer **Classic, Material and Christmas** card appearances for standard, screenshot, weather and update notifications. Use `notifications.defaultStyle`, `notifications.screenshotStyle`, `notifications.weatherStyle` and `notifications.updateStyle` with `classic`, `material` or `christmas` (also available through Nix). Classic preserves the fork's existing square cards. Material uses rounded cards, larger spacing and a colored accent; Christmas adds static festive accents using the current palette. The styles apply to popups and history without changing notification actions, persistence or Do Not Disturb. Use the existing test notification button to preview the standard style.
 
 > [!NOTE]
-> The installation instructions below still select the original upstream repository: the Arch command downloads its installer, the Nix flake input is `github:ilyamiro/serpantinum`, and the installer defaults to `ilyamiro/serpantinum`. They do not install this fork.
+> The instructions below select this fork. The upstream version notification is informational; it does not install an update to the fork.
 
 On Hyprland or Niri, open **Guide → Bar → Modules** and drag **Window overview** from the available modules into the bar layout, or add `"expose"` to your bar's configured module list. It is opt-in and will not appear in existing bar layouts until enabled. On Hyprland, click to view window previews, use the arrow keys to navigate, press Enter to focus the selection, or Escape to close. This custom overview requires Quickshell's Wayland screencopy capability and `hyprctl` for activation. On Niri, the same button toggles Niri's built-in overview via `niri msg action toggle-overview`; the custom thumbnail overlay is not used. The module never edits compositor keybindings or starts automatically.
 
@@ -230,15 +230,20 @@ environment to override this choice. No models are downloaded automatically.
 
 ### Arch Linux and its derivatives
 
-For Arch-based distributions (including systemd, OpenRC, and other init systems), run the automated installation script.:
+For Arch-based distributions (including systemd, OpenRC, and other init systems), clone the fork and review the installer before running it:
 
 ```bash
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/ilyamiro/serpantinum/master/install/install.sh)"
-
+git clone https://github.com/Khorea1/serpantinum.git
+cd serpantinum
 ```
 
-> [!NOTE]
-> To update, when or if you recieve a notification about the new version being available, just run the script again and choose "update"
+After reviewing the checkout, start the installer:
+
+```bash
+bash install/install.sh
+```
+
+For an update, obtain and review the desired revision of the fork, then run its installer and choose the update option. The upstream version notification does not indicate that a compatible fork release is available. The upstream self-update and rollback engine is not integrated in this fork; there is no automatic update or rollback.
 
 ---
 
@@ -254,7 +259,7 @@ Add Serpantinum to your `flake.nix`:
 {
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
-    serpantinum.url = "github:ilyamiro/serpantinum";
+    serpantinum.url = "github:Khorea1/serpantinum";
   };
 
   outputs = { self, nixpkgs, serpantinum, ... }: {
@@ -358,7 +363,7 @@ sudo nixos-rebuild switch --flake .
 ```
 
 > **Note:** The automatic installer handles compositor integration on standard distributions. On NixOS / Home Manager, you must manually integrate compositor configs.
-> Sample configs, autostart entries, and keybindings for supported window managers and compositors are available in the [compositors](https://github.com/ilyamiro/serpantinum/tree/master/compositors) directory.
+> Sample configs, autostart entries, and keybindings for supported window managers and compositors are available in the [compositors](compositors) directory.
 
 
 #### Required autostart

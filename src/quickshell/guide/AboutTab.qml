@@ -176,11 +176,20 @@ Item {
                         Text {
                             Layout.alignment: Qt.AlignLeft
                             Layout.bottomMargin: rootObj.s(4)
-                            text: "Update available v" + Updater.remoteVersion
+                            text: I18n.t("updater.upstream_title", { "remote": Updater.remoteVersion })
                             font.family: ThemeBackend.fontFamily
                             font.weight: Font.Bold
                             font.pixelSize: rootObj.s(18)
                             color: ThemeBackend.mauve
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: I18n.t("updater.fork_update_note")
+                            wrapMode: Text.WordWrap
+                            font.family: ThemeBackend.fontFamily
+                            font.pixelSize: rootObj.s(12)
+                            color: ThemeBackend.text
                         }
 
                         ClickButton {
@@ -188,7 +197,7 @@ Item {
                             Layout.preferredHeight: rootObj.s(36)
                             horizontalPadding: rootObj.s(14)
                             cornerRadius: ThemeBackend.borderRadius
-                            buttonText: "Changelog"
+                            buttonText: I18n.t("updater.upstream_changelog")
                             textFontSize: rootObj.s(12)
                             buttonIcon: "󰈙"
                             iconFontSize: rootObj.s(16)
@@ -201,7 +210,7 @@ Item {
                         FillButton {
                             Layout.fillWidth: true
                             Layout.preferredHeight: rootObj.s(38)
-                            buttonText: "Update"
+                            buttonText: I18n.t("updater.fork_repository")
                             buttonIcon: "󰚰"
                             accentColor: ThemeBackend.green
                             baseColor: ThemeBackend.surface0
@@ -213,11 +222,7 @@ Item {
                             iconFontSize: rootObj.s(16)
                             fillDuration: 1200
 
-                            onTriggered: {
-                                let cmd = "if command -v kitty >/dev/null 2>&1; then kitty --hold bash -c 'eval \"$(curl -fsSL https://raw.githubusercontent.com/ilyamiro/serpantinum/master/install/install.sh)\"'; else ${TERM:-xterm} -hold -e bash -c 'eval \"$(curl -fsSL https://raw.githubusercontent.com/ilyamiro/serpantinum/master/install/install.sh)\"'; fi";
-                                Quickshell.execDetached(["bash", "-c", cmd]);
-                                Quickshell.execDetached(["bash", rootObj.appPaths.serpantinumDir + "/scripts/qs_manager.sh", "close"]);
-                            }
+                            onTriggered: Quickshell.execDetached(["xdg-open", "https://github.com/Khorea1/serpantinum"])
                         }
                     }
                 }

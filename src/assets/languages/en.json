@@ -935,9 +935,15 @@
     }
   },
   "updater": {
+    "upstream_title": "Upstream update available: v{remote}",
+    "fork_update_note": "Upstream releases do not update this fork. To update, run the installer from a reviewed fork checkout.",
+    "upstream_changelog": "Upstream changelog",
+    "fork_repository": "Fork repository",
     "notification": {
       "app_name": "Update",
       "action_open_guide": "Open guide",
+      "upstream_available_title": "Upstream update available: v{remote}",
+      "upstream_available_body": "Current fork version: v{local}. Open the guide for details.",
       "update_available_title": "Update available: v{remote}",
       "update_available_body": "Current version: v{local}. Click to view changelog and update."
     }
