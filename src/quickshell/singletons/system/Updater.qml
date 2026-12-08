@@ -87,18 +87,13 @@ Item {
         let actionArg = "default=" + actionText;
 
         let script = 'if command -v notify-send >/dev/null 2>&1; then ' +
-            'ACTION=$(notify-send -a "' + appName.replace(/"/g, '\\"') + '" ' +
-            '-i "software-update-available" ' +
-            '-A "' + actionArg.replace(/"/g, '\\"') + '" ' +
-            '"' + notifTitle.replace(/"/g, '\\"') + '" ' +
-            '"' + notifBody.replace(/"/g, '\\"') + '"); ' +
+            'ACTION=$(notify-send -a "$1" -i software-update-available -A "$2" "$3" "$4"); ' +
             'if [ "$ACTION" = "default" ]; then ' +
-            'echo "about" > "' + guideDir + '/last_tab.txt"; ' +
-            'DIR="' + serpDir + '"; ' +
-            'if [ -n "$DIR" ] && [ -f "$DIR/scripts/qs_manager.sh" ]; then ' +
-            'bash "$DIR/scripts/qs_manager.sh" toggle guide; ' +
+            'printf "about\\n" > "$5/last_tab.txt"; ' +
+            'if [ -n "$6" ] && [ -f "$6/scripts/qs_manager.sh" ]; then ' +
+            'bash "$6/scripts/qs_manager.sh" toggle guide; ' +
             'fi; fi; fi';
-        Quickshell.execDetached(["bash", "-c", script]);
+        Quickshell.execDetached(["bash", "-c", script, "_", appName, actionArg, notifTitle, notifBody, guideDir, serpDir]);
     }
 
     function checkUpdate() {
