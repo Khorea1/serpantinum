@@ -20,6 +20,7 @@ Scope {
     property string freezeTimestamp: ""
     property bool isUnlocking: false
     property int resumeRevision: 0
+    readonly property var communityLockBackend: LockLayoutStore
 
     property bool isNiri: false
     property bool isSway: false
@@ -335,6 +336,7 @@ Scope {
                     property real foldScaleY: 1.0
 
                     property bool wingsEverNeeded: false
+                    readonly property bool customLockReady: customLockLoader.status === Loader.Ready && customLockLoader.item !== null && customLockLoader.item.passwordHost !== null
 
                     onIsUnlockingChanged: {
                         if (isUnlocking) {
@@ -1103,6 +1105,28 @@ Scope {
                             opacity: screenRoot.contentReveal
                             transform: Translate { y: screenRoot.s(20) * (1.0 - screenRoot.contentReveal) }
 
+                            Loader {
+                                id: customLockLoader
+                                anchors.fill: parent
+                                active: root.communityLockBackend.enabled
+                                visible: screenRoot.customLockReady
+                                source: active ? Qt.resolvedUrl("redactor/LockPresetLayout.qml") : ""
+                                onLoaded: {
+                                    item.ctx = screenRoot;
+                                    item.passwordItem = passwordInput;
+                                    item.statusText = Qt.binding(() => lockUI.statusText);
+                                    item.keyboardLayout = Qt.binding(() => root.kbLayout);
+                                    item.batteryText = Qt.binding(() => root.batPercent);
+                                    item.isDesktop = Qt.binding(() => root.isDesktop);
+                                    Qt.callLater(screenRoot.restoreFocus);
+                                }
+                            }
+
+                            Connections {
+                                target: customLockLoader.item
+                                function onSwitchKeyboard() { root.switchKbLayout(); }
+                            }
+
                             ColumnLayout {
                                 id: clockModule
                                 anchors.centerIn: parent
@@ -1111,7 +1135,7 @@ Scope {
 
                                 opacity: (screenRoot.inputActive || screenRoot.centerReveal > 0.02) ? 0.0 : 1.0
                                 scale: (screenRoot.inputActive || screenRoot.centerReveal > 0.02) ? 0.92 : 1.0
-                                visible: opacity > 0.01
+                                visible: !screenRoot.customLockReady && opacity > 0.01
 
                                 property var currentTime: (typeof DateTime !== "undefined" && DateTime.now) ? DateTime.now : new Date()
                                 property string timeFormat: {
@@ -1287,7 +1311,7 @@ Scope {
 
                                 opacity: screenRoot.centerReveal
                                 scale: 0.92 + (screenRoot.centerReveal * 0.08)
-                                visible: opacity > 0.01
+                                visible: !screenRoot.customLockReady && opacity > 0.01
 
                                 transform: Scale {
                                     origin.x: mainDashboardShell.width / 2
@@ -1330,6 +1354,7 @@ Scope {
                                     height: parent.height
 
                                     ColumnLayout {
+                                        id: defaultPasswordColumn
                                         anchors.fill: parent
                                         anchors.margins: screenRoot.s(24)
                                         spacing: 0
@@ -1419,6 +1444,19 @@ Scope {
                                                 hasError: lockUI.failed
                                                 isBusy: lockUI.authenticating
                                                 isWidgetVisible: rootLock.locked && screenRoot.inputActive
+                                                states: State {
+                                                    when: screenRoot.customLockReady
+                                                    ParentChange {
+                                                        target: passwordInput
+                                                        parent: customLockLoader.item ? customLockLoader.item.passwordHost : defaultPasswordColumn
+                                                        x: 0
+                                                        y: 0
+                                                        width: parent.width
+                                                        height: parent.height
+                                                        scale: 1
+                                                        rotation: 0
+                                                    }
+                                                }
 
                                                 onActiveFocusChanged: {
                                                     if (!activeFocus && rootLock.locked && !screenRoot.isUnlocking && screenRoot.inputActive) {

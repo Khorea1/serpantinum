@@ -1,1 +1,9 @@
 LocationInfo 1.0 LocationInfo.qml
+CommunityPresetsTab 1.0 CommunityPresetsTab.qml
+PresetInstallPopup 1.0 PresetInstallPopup.qml
+GuideModal 1.0 GuideModal.qml
+ApplyPresetConfirmPopup 1.0 ApplyPresetConfirmPopup.qml
+SaveSettingsPresetPopup 1.0 SaveSettingsPresetPopup.qml
+CommunityPresetCard 1.0 CommunityPresetCard.qml
+CommunityPresetsView 1.0 CommunityPresetsView.qml
+SettingsPresetCard 1.0 SettingsPresetCard.qml

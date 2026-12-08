@@ -26,6 +26,7 @@
     "tabs": {
       "welcome": "Boas-vindas",
       "general": "Geral",
+      "presets": "Predefinições",
       "display": "Tela",
       "bar": "Barra",
       "launcher": "Lançador",
@@ -199,6 +200,51 @@
       "start": "Iniciar"
     },
     "general": {
+      "presets": {
+        "saved": "Suas configurações salvas",
+        "empty": "Nenhuma predefinição. Salve a configuração atual para criar uma",
+        "delete": "Excluir",
+        "save": { "button": "Salvar predefinição", "failed": "Não foi possível salvar esta configuração" },
+        "load_failed": "Não foi possível ler as configurações salvas",
+        "delete_failed": "Não foi possível excluir esta configuração",
+        "export": { "button": "Exportar" },
+        "confirm": {
+          "title": "Aplicar predefinição?",
+          "dont_show": "Não mostrar novamente",
+          "apply": "Aplicar",
+          "cancel": "Cancelar"
+        },
+        "share": {
+          "button": "Compartilhar",
+          "done": "Predefinição exportada",
+          "saved": "Salvo em {path}",
+          "failed": "Não foi possível exportar a predefinição",
+          "too_many_images": "Esta predefinição tem {count} imagens; o máximo é {max}"
+        },
+        "community": {
+          "favorite": "Favorito",
+          "installed": "Instaladas",
+          "installed_empty": "Nenhuma predefinição da comunidade instalada",
+          "browse_button": "Explorar predefinições",
+          "open_file": "Abrir arquivo de predefinição",
+          "from_file": "De um arquivo",
+          "by": "por @{author}",
+          "loading": "Carregando predefinição…",
+          "installing": "Instalando predefinição…",
+          "applying": "Aplicando predefinição…",
+          "install_only": "Instalar",
+          "install_apply": "Instalar e aplicar",
+          "reset_lock": "Restaurar tela de bloqueio padrão",
+          "apply_notice": "Aplicar substitui configurações visuais e widgets. Salve a configuração atual se quiser restaurá-la depois.",
+          "offline": "Não foi possível acessar a loja. Verifique sua conexão",
+          "notfound": "Esta predefinição não existe mais",
+          "error": "A loja retornou um erro",
+          "file_invalid": "Este arquivo não é uma predefinição válida",
+          "file_toolarge": "O arquivo da predefinição é grande demais",
+          "verify_failed": "A verificação dos arquivos baixados falhou",
+          "install_failed": "Não foi possível instalar a predefinição"
+        }
+      },
       "bluetooth_pairing_agent": {
         "title": "Agente de emparelhamento Bluetooth",
         "desc": "Mostrar solicitações de emparelhamento usando o agente Bluetooth opcional do serpantinum-core"

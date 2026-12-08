@@ -52,6 +52,15 @@ repeated clicks cycle matched windows, and unmatched applications still launch.
 Niri and Sway use their compositor IPC, Hyprland uses its native integration,
 and other Wayland compositors use foreign-toplevel support.
 
+**Guide → General → Presets** saves and restores local settings and can import
+or export `.serp.zip` bundles. Community presets can also be opened from
+serpantinum preset links. The shell registers its file and link handlers in
+the user's XDG data directory without replacing existing default handlers.
+Review a preset before applying it: it can change appearance, widgets,
+wallpapers and the optional lock layout. Machine-specific settings are not
+included in shared bundles. Python 3, ImageMagick and `jq` are required;
+video wallpaper previews additionally require FFmpeg.
+
 > [!NOTE]
 > The instructions below select this fork. The upstream version notification is informational; it does not install an update to the fork.
 

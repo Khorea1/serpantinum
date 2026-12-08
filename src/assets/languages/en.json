@@ -39,6 +39,7 @@
     "tabs": {
       "welcome": "Welcome",
       "general": "General",
+      "presets": "Presets",
       "display": "Display",
       "bar": "Bar",
       "launcher": "Launcher",
@@ -212,6 +213,51 @@
       "start": "Start"
     },
     "general": {
+      "presets": {
+        "saved": "Your saved setups",
+        "empty": "No presets yet. Save your current setup to create one",
+        "delete": "Delete",
+        "save": { "button": "Save preset", "failed": "Could not save this setup" },
+        "load_failed": "Could not read saved setups",
+        "delete_failed": "Could not delete this setup",
+        "export": { "button": "Export" },
+        "confirm": {
+          "title": "Apply preset?",
+          "dont_show": "Do not show me this again",
+          "apply": "Apply",
+          "cancel": "Cancel"
+        },
+        "share": {
+          "button": "Share",
+          "done": "Preset exported",
+          "saved": "Saved to {path}",
+          "failed": "Could not export preset",
+          "too_many_images": "This preset has {count} images; the maximum is {max}"
+        },
+        "community": {
+          "favorite": "Favorite",
+          "installed": "Installed",
+          "installed_empty": "No community presets installed yet",
+          "browse_button": "Browse presets",
+          "open_file": "Open preset file",
+          "from_file": "From a file",
+          "by": "by @{author}",
+          "loading": "Loading preset…",
+          "installing": "Installing preset…",
+          "applying": "Applying preset…",
+          "install_only": "Install",
+          "install_apply": "Install and apply",
+          "reset_lock": "Restore default lock screen",
+          "apply_notice": "Applying replaces visual settings and widgets. Save your current setup first if you want to restore it.",
+          "offline": "Can't reach the preset store. Check your connection",
+          "notfound": "This preset no longer exists",
+          "error": "The preset store returned an error",
+          "file_invalid": "This file is not a valid preset",
+          "file_toolarge": "This preset file is too large",
+          "verify_failed": "The downloaded files failed verification",
+          "install_failed": "Could not install the preset"
+        }
+      },
       "bluetooth_pairing_agent": {
         "title": "Bluetooth pairing agent",
         "desc": "Show pairing requests using the optional serpantinum-core Bluetooth agent"

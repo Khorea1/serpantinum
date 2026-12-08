@@ -539,7 +539,13 @@ Item {
 
     property var tabsModel: [
         { id: "Welcome", key: "welcome", name: "Welcome", icon: "󰋜", file: "WelcomeTab.qml", iconOffsetX: -1 },
-        { id: "General", key: "general", name: "General", icon: "󰒓", file: "general/GeneralTab.qml", iconOffsetX: 0 },
+        {
+            id: "General", key: "general", name: "General", icon: "󰒓", file: "general/GeneralTab.qml", iconOffsetX: 0, inlineSubtabs: true,
+            subtabs: [
+                { id: "General", key: "general", name: "General", file: "general/GeneralTab.qml" },
+                { id: "Presets", key: "presets", name: "Presets", file: "general/CommunityPresetsTab.qml" }
+            ]
+        },
         { 
             id: "Display", 
             key: "display", 
@@ -679,7 +685,7 @@ Item {
 
     function nextTab() {
         let parentTab = tabsModel[currentTab];
-        if (parentTab && parentTab.subtabs && parentTab.subtabs.length > 0 && expandedTab === currentTab) {
+        if (parentTab && parentTab.subtabs && parentTab.subtabs.length > 0 && (parentTab.inlineSubtabs || expandedTab === currentTab)) {
             if (currentSubTab < parentTab.subtabs.length - 1) {
                 currentSubTab++;
                 return;
@@ -698,7 +704,7 @@ Item {
 
     function prevTab() {
         let parentTab = tabsModel[currentTab];
-        if (parentTab && parentTab.subtabs && parentTab.subtabs.length > 0 && expandedTab === currentTab) {
+        if (parentTab && parentTab.subtabs && parentTab.subtabs.length > 0 && (parentTab.inlineSubtabs || expandedTab === currentTab)) {
             if (currentSubTab > 0) {
                 currentSubTab--;
                 return;
@@ -1678,7 +1684,7 @@ Item {
                                 color: ThemeBackend.mauve
 
                                 property Item activeGroupItem: (root.currentTab >= 0 && root.currentTab < tabsCol.tabItems.length) ? tabsCol.tabItems[root.currentTab] : null
-                                property bool isSubActive: root.currentTab === root.expandedTab && root.expandedTab !== -1
+                                property bool isSubActive: !root.tabsModel[root.currentTab].inlineSubtabs && root.currentTab === root.expandedTab && root.expandedTab !== -1
 
                                 property real targetX: isSubActive ? root.s(26) : 0
                                 property real targetY: {
@@ -3001,6 +3007,29 @@ Item {
                         property bool hasSubtabs: Boolean(tabData.subtabs && tabData.subtabs.length > 0)
 
                         Loader {
+                            id: generalTabs
+                            anchors.top: parent.top
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            active: tabContentWrapper.tabData.inlineSubtabs === true
+                            height: active ? root.s(44) : 0
+                            sourceComponent: TabBar {
+                                currentIndex: root.currentSubTab
+                                onCurrentIndexChanged: {
+                                    if (root.currentTab === tabContentWrapper.parentTabIndex && currentIndex >= 0) root.currentSubTab = currentIndex;
+                                }
+                                TabButton {
+                                    text: I18n.t("guide.tabs.general", "General")
+                                    onClicked: root.currentSubTab = 0
+                                }
+                                TabButton {
+                                    text: I18n.t("guide.tabs.presets", "Presets")
+                                    onClicked: root.currentSubTab = 1
+                                }
+                            }
+                        }
+
+                        Loader {
                             id: singleTabLoader
                             anchors.fill: parent
                             asynchronous: false
@@ -3061,6 +3090,7 @@ Item {
                             delegate: Loader {
                                 id: subTabLoader
                                 anchors.fill: parent
+                                anchors.topMargin: generalTabs.height
                                 asynchronous: false
                                 property int subIndex: index
                                 property int tabIndex: tabContentWrapper.parentTabIndex

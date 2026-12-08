@@ -96,5 +96,6 @@ ShellRoot {
         NiriState.subscribe();
         FirstLaunch.checkFirstLaunch();
         SysNotif.checkBattery();
+        CommunityPresets.registerUrlHandler();
     }
 }

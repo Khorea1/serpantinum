@@ -51,6 +51,8 @@ singleton Weather 1.0 singletons/environment/Weather.qml
 
 singleton Caching 1.0 singletons/system/Caching.qml
 singleton Config 1.0 singletons/system/Config.qml
+singleton CommunityPresets 1.0 singletons/system/CommunityPresets.qml
+singleton LockLayoutStore 1.0 lock/redactor/LockLayoutStore.qml
 singleton CurrentFocus 1.0 singletons/system/CurrentFocus.qml
 singleton DateTime 1.0 singletons/system/DateTime.qml
 singleton FirstLaunch 1.0 singletons/system/FirstLaunch.qml
