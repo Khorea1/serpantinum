@@ -58,7 +58,9 @@ serpantinum preset links. The shell registers its file and link handlers in
 the user's XDG data directory without replacing existing default handlers.
 Review a preset before applying it: it can change appearance, widgets,
 wallpapers and the optional lock layout. Machine-specific settings are not
-included in shared bundles. Python 3, ImageMagick and `jq` are required;
+included in shared bundles, and neither is notification policy: presets
+cannot import or export notification rules, Do Not Disturb state, privacy
+mode or history switches -- only notification position and card styles. Python 3, ImageMagick and `jq` are required;
 video wallpaper previews additionally require FFmpeg.
 
 > [!NOTE]

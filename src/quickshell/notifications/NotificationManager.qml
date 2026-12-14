@@ -7,6 +7,7 @@ import "../"
 import "../reusables"
 import "../reusables/markdown2html.js" as Markdown2Html
 import "NotificationState.js" as State
+import "NotificationRules.js" as Rules
 
 Item {
     id: root
@@ -147,77 +148,22 @@ Item {
         return "";
     }
 
-    function _ruleFieldValue(field, info) {
-        switch ((field || "").toString()) {
-            case "desktopEntry": return info.desktopEntry;
-            case "summary":     return info.summary;
-            case "body":        return info.body;
-            case "appName":
-            default:            return info.appName;
-        }
-    }
-
-    function _coerceRuleUrgency(value, fallbackUrgency) {
-        if (typeof value === "number" && value >= 0 && value <= 2) return value;
-        const mapped = (value || "default").toString().toLowerCase();
-        switch (mapped) {
-            case "low":      return 0;
-            case "normal":   return 1;
-            case "critical": return 2;
-            default:         return fallbackUrgency;
-        }
-    }
-
     function _matchesNotificationRule(rule, info) {
-        if (!rule) return false;
-        if (rule.enabled === false) return false;
-        const pattern = (rule.pattern || "").toString();
-        if (!pattern.trim()) return false;
-        const value = (_ruleFieldValue(rule.field, info) || "").toString();
-        const matchType = (rule.matchType || "contains").toString().toLowerCase();
-        if (matchType === "exact")
-            return value.toLowerCase() === pattern.toLowerCase();
-        if (matchType === "regex") {
-            try { return new RegExp(pattern, "i").test(value); }
-            catch (e) { return false; }
-        }
-        return value.toLowerCase().includes(pattern.toLowerCase());
+        return Rules.matches(rule, info);
     }
 
     function _evaluateNotificationPolicy(notif) {
         const baseUrgency = typeof notif.urgency === "number" ? notif.urgency : 1;
-        const policy = {
-            "drop": false, "disablePopup": false, "hideFromCenter": false,
-            "disableHistory": false, "bypassDnd": false, "urgency": baseUrgency
-        };
         const cfg = (typeof Config !== "undefined" && Config.getSetting)
             ? Config.getSetting("notifications", { rules: [] })
             : { rules: [] };
-        const rules = cfg.rules || [];
-        if (!rules.length) return policy;
-
         const info = {
             "appName": _resolveAppNameForRule(notif),
             "desktopEntry": notif.desktopEntry || "",
             "summary": notif.summary || "",
             "body": notif.body || ""
         };
-
-        policy.bypassDnd = rules.some(rule => rule.bypassDnd === true && _matchesNotificationRule(rule, info));
-
-        for (const rule of rules) {
-            if (!_matchesNotificationRule(rule, info)) continue;
-            const action = (rule.action || "default").toString().toLowerCase();
-            switch (action) {
-                case "ignore":     policy.drop = true; break;
-                case "mute":       policy.disablePopup = true; break;
-                case "popup_only": policy.hideFromCenter = true; policy.disableHistory = true; break;
-                case "no_history": policy.disableHistory = true; break;
-            }
-            policy.urgency = _coerceRuleUrgency(rule.urgency, policy.urgency);
-            return policy;
-        }
-        return policy;
+        return Rules.evaluate(cfg.rules || [], info, baseUrgency);
     }
 
     function _allowedInDnd(urgency, bypassDnd) {

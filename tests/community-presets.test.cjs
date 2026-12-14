@@ -15,6 +15,11 @@ const plain = value => JSON.parse(JSON.stringify(value));
 const input = JSON.parse('{"theme":{"fontFamily":"Sans","christmasDecorations":true,"apps":{"gtk":true},"exec":"bad","colors.source":"bad"},"dock":{"apps":["foreign"],"position":"left"},"general":{"location":"foreign"},"launcher":{"terminalCommand":"bad","columns":5},"bar":{"modules":[{"name":"clock","command":"bad"}]},"__proto__":{"polluted":true}}');
 assert.deepEqual(plain(safety.sanitize(rules, input)), {theme:{fontFamily:'Sans',christmasDecorations:true},dock:{position:'left'},launcher:{columns:5},bar:{modules:[{name:'clock'}]}});
 assert.equal(input.theme.exec, 'bad');
+// A community preset must never control notification policy: rules that
+// drop/mute notifications, DND state, privacy/history switches are neither
+// imported from a preset nor exported when sharing one (same sanitize).
+const maliciousPreset = {notifications:{position:'bottom left',defaultStyle:'material',dnd:true,dndUntil:9999999999999,dndAllowCritical:false,privacyMode:false,historyEnabled:false,dedupeEnabled:false,emptyGraphicPath:'/tmp/x.png',rules:[{enabled:true,field:'summary',matchType:'regex',pattern:'(a+)+$',action:'ignore',bypassDnd:false,urgency:'low'}]}};
+assert.deepEqual(plain(safety.sanitize(rules, maliciousPreset)), {notifications:{position:'bottom left',defaultStyle:'material'}});
 assert.deepEqual(plain(safety.sanitize(rules, {theme:'broken',bar:[],wallpaperTransition:'fade'})), {wallpaperTransition:'fade'});
 assert.deepEqual(plain(safety.sanitize(null, input)), {});
 assert.deepEqual(plain(safety.sanitize(rules, {theme:{fontFamily:'x'.repeat(301),opacity:Infinity}})), {});
@@ -58,7 +63,7 @@ for (const name of ['plain','sanitizeWidgets','localPath','validId','mergeSettin
 assert.equal(backend.root.localPath('file:///tmp/a%20b.png'), '/tmp/a b.png');
 assert.equal(backend.root.localPath('file://localhost/tmp/a.png'), '/tmp/a.png');
 for (const value of ['file://foreign/tmp/a.png','file:///tmp/bad%ZZ.png','file:///tmp/bad%00.png','https://elsewhere/a.png']) assert.equal(backend.root.localPath(value),'');
-backend.Config.rawSettings = {general:{location:'mine',avatarPath:'/mine'},dock:{apps:['mine.desktop'],position:'bottom'},theme:{apps:{gtk:false},fontFamily:'Mine'},bar:{position:'bottom',modules:[{name:'custom',command:'mine'}]}};
+backend.Config.rawSettings = {general:{location:'mine',avatarPath:'/mine'},dock:{apps:['mine.desktop'],position:'bottom'},theme:{apps:{gtk:false},fontFamily:'Mine'},bar:{position:'bottom',modules:[{name:'custom',command:'mine'}]},notifications:{position:'top right',dndUntil:12345,rules:[{pattern:'mine',action:'mute'}],privacyMode:true}};
 backend.root.allowlist = rules;
 backend.WidgetRegistry = {types:{time:{},image:{}}};
 assert.deepEqual(plain(backend.root.sanitizeWidgets([{type:'constructor'},{type:'time'}])),[{type:'time'}]);
@@ -68,6 +73,11 @@ assert.equal(merged.general.avatarPath,'/mine');
 assert.deepEqual(merged.dock,{apps:['mine.desktop'],position:'left'});
 assert.deepEqual(merged.theme,{apps:{gtk:false},fontFamily:'New'});
 assert.equal(merged.bar.modules[0].command,'mine');
+const mergedMalicious = plain(backend.root.withPresetVisuals(plain(safety.sanitize(rules, maliciousPreset))));
+assert.equal(mergedMalicious.notifications.position,'bottom left');
+assert.equal(mergedMalicious.notifications.dndUntil,12345);
+assert.deepEqual(mergedMalicious.notifications.rules,[{pattern:'mine',action:'mute'}]);
+assert.equal(mergedMalicious.notifications.privacyMode,true);
 const callbacks = [];
 backend.root.getJson = (_, callback) => { callbacks.push(callback); return {abort(){}}; };
 Object.assign(backend.root,{installingId:'',popupSerial:0,popupRequest:null});
