@@ -28,8 +28,7 @@ python3 -u "$SCRIPT_DIR/get_ddg_links.py" "$QUERY" | while IFS='|' read -r thumb
 
     if [ -z "$thumb_url" ] || [ -z "$full_url" ]; then continue; fi
 
-    target_headers=$(curl -s -I -L -m 3 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" "$full_url")
-    target_type=$(echo "$target_headers" | grep -i "content-type:" | tail -n 1 | tr -d '\r')
+    target_type=$(python3 "$SCRIPT_DIR/safe_fetch.py" probe "$full_url" 2>/dev/null)
 
     if [[ ! "$target_type" =~ "image/" ]]; then
         continue
@@ -51,7 +50,7 @@ python3 -u "$SCRIPT_DIR/get_ddg_links.py" "$QUERY" | while IFS='|' read -r thumb
     filepath="$SEARCH_DIR/$filename"
     tmppath="${filepath}.tmp"
 
-    curl -s -L -m 5 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" "$thumb_url" -o "$tmppath"
+    python3 "$SCRIPT_DIR/safe_fetch.py" get "$thumb_url" "$tmppath" 3145728
 
     state=$(cat "$CONTROL_FILE" 2>/dev/null | tr -d '[:space:]')
     if [[ "$state" == "stop" ]]; then 

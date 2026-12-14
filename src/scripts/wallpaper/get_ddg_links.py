@@ -1,19 +1,18 @@
 #!/usr/bin/env python3
-import gzip
-import http.client
 import json
 import os
 import re
-import ssl
 import sys
 import time
 import urllib.parse
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import safe_fetch
 
 QS_RUN_WP = os.environ.get("QS_RUN_WALLPAPER", "/tmp/quickshell/wallpaper")
 CONTROL_FILE = os.path.join(QS_RUN_WP, "ddg_search_control")
 PAUSE_TIMEOUT = 600
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-SSL_CONTEXT = ssl.create_default_context()
 
 BLOCKED_DOMAINS = (
     "shutterstock.com",
@@ -261,93 +260,57 @@ def rank_page(raw_results, screen_w, screen_h, target_ar, seen_urls, seen_titles
 
 
 class DdgHttpClient:
+    """Search-engine HTTP client on top of safe_fetch.
+
+    Cookies are stored per host and only sent back to that host, so a
+    redirect cannot leak DuckDuckGo/Bing session cookies to a third party.
+    Response bodies (including after gzip) are size-capped by safe_fetch.
+    """
+
+    MAX_BODY_BYTES = 16 * 1024 * 1024
+
     def __init__(self):
-        self.cookies = {}
-        self.conns = {}
-
-    def _get_conn(self, scheme, host, port, timeout):
-        key = (scheme, host, port)
-        conn = self.conns.get(key)
-        if conn is not None:
-            if conn.sock is not None:
-                try:
-                    conn.sock.settimeout(timeout)
-                except OSError:
-                    pass
-            return conn
-        if scheme == "https":
-            conn = http.client.HTTPSConnection(host, port or 443, timeout=timeout, context=SSL_CONTEXT)
-        else:
-            conn = http.client.HTTPConnection(host, port or 80, timeout=timeout)
-        self.conns[key] = conn
-        return conn
-
-    def _drop_conn(self, scheme, host, port):
-        conn = self.conns.pop((scheme, host, port), None)
-        if conn is not None:
-            try:
-                conn.close()
-            except Exception:
-                pass
+        self.cookies = {}  # host -> {name: value}
 
     def close(self):
-        for conn in list(self.conns.values()):
-            try:
-                conn.close()
-            except Exception:
-                pass
-        self.conns.clear()
+        pass
 
-    def _store_cookies(self, resp):
-        for header_val in resp.headers.get_all("Set-Cookie") or ():
+    def _cookie_header(self, url):
+        host = urllib.parse.urlsplit(url).hostname or ""
+        jar = self.cookies.get(host) or {}
+        if not jar:
+            return {}
+        return {"Cookie": "; ".join(f"{k}={v}" for k, v in jar.items())}
+
+    def _store_cookies(self, _status, headers, url):
+        host = urllib.parse.urlsplit(url).hostname or ""
+        for header_val in headers.get("_set_cookie") or ():
             pair = header_val.split(";", 1)[0].strip()
             if "=" in pair:
                 k, v = pair.split("=", 1)
                 k = k.strip()
                 if k:
-                    self.cookies[k] = v.strip()
+                    self.cookies.setdefault(host, {})[k] = v.strip()
 
     def get(self, url, headers, timeout=10, max_redirects=3):
-        current = url
-        for _ in range(max_redirects + 1):
-            parsed = urllib.parse.urlsplit(current)
-            if parsed.scheme not in ("http", "https") or not parsed.hostname:
-                return 0, ""
-            path = parsed.path or "/"
-            if parsed.query:
-                path = f"{path}?{parsed.query}"
-
-            req_headers = dict(headers)
-            req_headers.setdefault("Accept-Encoding", "gzip")
-            req_headers.setdefault("Connection", "keep-alive")
-            if self.cookies:
-                req_headers["Cookie"] = "; ".join(f"{k}={v}" for k, v in self.cookies.items())
-
-            for attempt in range(2):
-                conn = self._get_conn(parsed.scheme, parsed.hostname, parsed.port, timeout)
-                try:
-                    conn.request("GET", path, headers=req_headers)
-                    resp = conn.getresponse()
-                    self._store_cookies(resp)
-                    status = resp.status
-                    loc = resp.getheader("Location")
-                    encoding = (resp.getheader("Content-Encoding") or "").lower()
-                    raw = resp.read()
-                    if status in (301, 302, 303, 307, 308) and loc:
-                        current = urllib.parse.urljoin(current, loc)
-                        break
-                    if encoding == "gzip" and raw:
-                        try:
-                            raw = gzip.decompress(raw)
-                        except Exception:
-                            pass
-                    return status, raw.decode("utf-8", errors="replace")
-                except Exception:
-                    self._drop_conn(parsed.scheme, parsed.hostname, parsed.port)
-                    if attempt == 1:
-                        return 0, ""
-            else:
-                return 0, ""
+        req_headers = dict(headers)
+        req_headers.setdefault("Accept-Encoding", "gzip")
+        for attempt in range(2):
+            try:
+                response = safe_fetch.fetch(
+                    url,
+                    headers=req_headers,
+                    timeout=timeout,
+                    max_bytes=self.MAX_BODY_BYTES,
+                    max_redirects=max_redirects,
+                    header_provider=self._cookie_header,
+                    response_hook=self._store_cookies,
+                )
+            except (safe_fetch.UnsafeUrlError, safe_fetch.FetchError):
+                if attempt == 1:
+                    return 0, ""
+                continue
+            return response.status, response.body.decode("utf-8", errors="replace")
         return 0, ""
 
 

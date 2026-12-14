@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 import sys, json, time, os
-import urllib.request, urllib.parse
+import urllib.parse
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import safe_fetch
 
 QS_RUN_WP = os.environ.get("QS_RUN_WALLPAPER", "/tmp/quickshell/wallpaper")
 CONTROL_FILE = os.path.join(QS_RUN_WP, "ddg_search_control")
@@ -55,8 +58,11 @@ def main():
         data = None
         for _ in range(3):
             try:
-                req = urllib.request.Request(url, headers=headers)
-                data = json.loads(urllib.request.urlopen(req, timeout=10).read().decode("utf-8"))
+                response = safe_fetch.fetch(url, headers=headers, timeout=10,
+                                            max_bytes=4 * 1024 * 1024)
+                if response.status != 200:
+                    raise safe_fetch.FetchError(f"HTTP {response.status}")
+                data = json.loads(response.body.decode("utf-8"))
                 break
             except BrokenPipeError:
                 os._exit(0)

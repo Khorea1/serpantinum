@@ -6,7 +6,9 @@ import shutil
 import subprocess
 import sys
 import urllib.parse
-import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import safe_fetch
 
 USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 ACCEPT_HEADER = "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"
@@ -63,48 +65,35 @@ def resolve_from_cache(cache_dir, filename):
     return "", ""
 
 
-def download_attempt(url, out_path, referer):
-    curl_bin = shutil.which("curl")
-    if curl_bin:
-        cmd = [
-            curl_bin,
-            "-sS",
-            "-f",
-            "-L",
-            "--compressed",
-            "--connect-timeout",
-            "8",
-            "--max-time",
-            "25",
-            "--retry",
-            "1",
-            "--retry-delay",
-            "1",
-            "-A",
-            USER_AGENT,
-            "-H",
-            f"Accept: {ACCEPT_HEADER}",
-            "-o",
-            out_path,
-        ]
-        if referer:
-            cmd.extend(["-e", referer])
-        cmd.append(url)
-        try:
-            proc = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
-            return proc.returncode == 0
-        except Exception:
-            return False
+MAX_DOWNLOAD_BYTES = 32 * 1024 * 1024
 
+
+def _is_image_content_type(content_type):
+    # Some CDNs serve images as octet-stream or omit the header; the magic
+    # bytes are sniffed after download either way. Anything explicitly
+    # non-image (HTML error pages, JSON, ...) is rejected up front.
+    return (
+        content_type == ""
+        or content_type.startswith("image/")
+        or content_type == "application/octet-stream"
+    )
+
+
+def download_attempt(url, out_path, referer):
     headers = {"User-Agent": USER_AGENT, "Accept": ACCEPT_HEADER}
     if referer:
         headers["Referer"] = referer
-    req = urllib.request.Request(url, headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=25) as resp, open(out_path, "wb") as out:
-            shutil.copyfileobj(resp, out)
+        safe_fetch.fetch_to_file(
+            url,
+            out_path,
+            headers=headers,
+            timeout=25,
+            max_bytes=MAX_DOWNLOAD_BYTES,
+            allowed_content_types=_is_image_content_type,
+        )
         return True
-    except Exception:
+    except (safe_fetch.UnsafeUrlError, safe_fetch.FetchError):
         return False
 
 

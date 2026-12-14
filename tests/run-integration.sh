@@ -26,6 +26,8 @@ run python3 -B tests/core-sysinfo.test.py
 run python3 -B tests/app-themes.test.py
 run python3 -B tests/app-theming-manager.test.py
 run python3 -B tests/native-audio.test.py
+run python3 -B src/scripts/wallpaper/test_safe_fetch.py
+run python3 -B src/scripts/wallpaper/test_search_worker.py
 run git diff --check
 run git diff --cached --check
 if [[ $mode == --runtime ]]; then

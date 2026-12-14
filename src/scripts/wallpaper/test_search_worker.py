@@ -50,6 +50,12 @@ class SearchTests(unittest.TestCase):
             self.assertEqual(json.loads((root / "cache" / "search_meta.json").read_text())["items"][0]["fullUrl"], candidate["image"])
             self.assertIn(candidate["image"], (root / "cache" / "search_map.txt").read_text())
 
+    def test_private_targets_are_never_fetched(self):
+        for url in ("http://127.0.0.1:9/x.jpg", "http://169.254.169.254/latest/meta-data/",
+                    "http://[::1]/x.jpg", "file:///etc/passwd"):
+            self.assertIsNone(worker.fetch_bytes(url), url)
+            self.assertFalse(worker.full_image_reachable(url), url)
+
     def test_failed_download_does_not_emit_item(self):
         def source(*args):
             args[-1]["state"] = "done"

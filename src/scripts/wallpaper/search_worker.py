@@ -1,19 +1,15 @@
 #!/usr/bin/env python3
 import argparse
 import concurrent.futures
-import http.client
 import json
 import os
 import re
-import shutil
 import signal
-import ssl
 import subprocess
 import sys
 import threading
 import time
 import urllib.parse
-import urllib.request
 
 SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
 if SCRIPT_DIR not in sys.path:
@@ -21,14 +17,13 @@ if SCRIPT_DIR not in sys.path:
 
 import get_bing_links
 import get_ddg_links
+import safe_fetch
 
 USER_AGENT = get_ddg_links.USER_AGENT
 STOP_EVENT = threading.Event()
 PAUSED_EVENT = threading.Event()
 WAKE_EVENT = threading.Event()
 STATE_LOCK = threading.Lock()
-THREAD_LOCAL = threading.local()
-SSL_CONTEXT = ssl.create_default_context()
 IDLE_TIMEOUT = 600
 
 
@@ -53,103 +48,51 @@ def detect_image_ext(data):
     return None
 
 
-def get_host_conn(scheme, host, port):
-    pool = getattr(THREAD_LOCAL, "conns", None)
-    if pool is None:
-        pool = {}
-        THREAD_LOCAL.conns = pool
-    key = (scheme, host, port)
-    conn = pool.get(key)
-    if conn is not None:
-        return conn
-    if scheme == "https":
-        conn = http.client.HTTPSConnection(host, port or 443, timeout=4, context=SSL_CONTEXT)
-    else:
-        conn = http.client.HTTPConnection(host, port or 80, timeout=4)
-    pool[key] = conn
-    return conn
+MAX_THUMB_BYTES = 3 * 1024 * 1024
 
 
-def drop_host_conn(scheme, host, port):
-    pool = getattr(THREAD_LOCAL, "conns", None)
-    if not pool:
-        return
-    key = (scheme, host, port)
-    conn = pool.pop(key, None)
-    if conn is not None:
-        try:
-            conn.close()
-        except Exception:
-            pass
+def _image_headers(referer):
+    headers = {
+        "User-Agent": USER_AGENT,
+        "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+    }
+    if referer:
+        headers["Referer"] = referer
+    return headers
 
 
 def fetch_bytes(url, referer=None, max_redirects=3):
-    current = url
-    for _ in range(max_redirects + 1):
-        if STOP_EVENT.is_set():
-            return None
-        parsed = urllib.parse.urlsplit(current)
-        if parsed.scheme not in ("http", "https") or not parsed.hostname:
-            return None
-        path = parsed.path or "/"
-        if parsed.query:
-            path = f"{path}?{parsed.query}"
-        headers = {
-            "User-Agent": USER_AGENT,
-            "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
-            "Connection": "keep-alive",
-        }
-        if referer:
-            headers["Referer"] = referer
-
-        for attempt in range(2):
-            conn = get_host_conn(parsed.scheme, parsed.hostname, parsed.port)
-            try:
-                conn.request("GET", path, headers=headers)
-                resp = conn.getresponse()
-                status = resp.status
-                loc = resp.getheader("Location")
-                body = resp.read(3 * 1024 * 1024)
-                if status in (301, 302, 303, 307, 308) and loc:
-                    current = urllib.parse.urljoin(current, loc)
-                    break
-                if status == 200 and body:
-                    return body
-                return None
-            except Exception:
-                drop_host_conn(parsed.scheme, parsed.hostname, parsed.port)
-                if attempt == 1:
-                    return None
-        else:
-            return None
+    if STOP_EVENT.is_set():
+        return None
+    try:
+        response = safe_fetch.fetch(
+            url,
+            headers=_image_headers(referer),
+            timeout=8,
+            max_bytes=MAX_THUMB_BYTES,
+            max_redirects=max_redirects,
+        )
+    except (safe_fetch.UnsafeUrlError, safe_fetch.FetchError):
+        return None
+    if response.status == 200 and response.body:
+        return response.body
     return None
 
 
 def full_image_reachable(url, referer=None):
-    curl_bin = shutil.which("curl")
-    if not curl_bin:
-        return True
+    # An unsafe (non-public) target is definitively unreachable for our
+    # purposes; a transient network failure is not, so the candidate is
+    # kept, matching the previous curl-based behavior.
     for ref in dict.fromkeys((referer or "", "")):
-        cmd = [
-            curl_bin, "-s", "-f", "-L",
-            "--connect-timeout", "8",
-            "--max-time", "12",
-            "-r", "0-4095",
-            "-A", USER_AGENT,
-            "-H", "Accept: image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
-        ]
-        if ref:
-            cmd.extend(["-e", ref])
-        cmd.append(url)
         try:
-            proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=15)
-        except Exception:
-            return True
-        if proc.returncode == 6:
+            status, _headers, head = safe_fetch.probe(
+                url, headers=_image_headers(ref), timeout=12)
+        except safe_fetch.UnsafeUrlError:
             return False
-        if proc.returncode not in (0, 22):
+        except safe_fetch.FetchError:
             return True
-        head = proc.stdout[:4096]
+        if status != 200:
+            continue
         if detect_image_ext(head) or (len(head) >= 12 and head[4:8] == b"ftyp"):
             return True
     return False
