@@ -82,9 +82,33 @@ source "$SCRIPT_DIR/i18n.sh"
 qs_ensure_cache "screenshot"
 qs_ensure_cache "recording"
 
+xdg_user_dir() {
+    local kind="$1" fallback="$2" var="XDG_${1}_DIR" dir line=""
+    dir="${!var:-}"
+    if [ -z "$dir" ] && command -v xdg-user-dir &>/dev/null; then
+        dir="$(xdg-user-dir "$kind" 2>/dev/null)"
+    fi
+    if [ -z "${dir%/}" ] || [ "${dir%/}" = "$HOME" ]; then
+        local dirs_file="${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs"
+        if [ -f "$dirs_file" ]; then
+            line="$(grep -m1 "^[[:space:]]*${var}[[:space:]]*=" "$dirs_file" 2>/dev/null || true)"
+        fi
+        if [ -n "$line" ]; then
+            dir="${line#*=}"
+            dir="${dir#\"}"
+            dir="${dir%\"}"
+            dir="${dir//\$\{HOME\}/$HOME}"
+            dir="${dir//\$HOME/$HOME}"
+        fi
+    fi
+    dir="${dir%/}"
+    if [ -z "$dir" ] || [ "$dir" = "$HOME" ]; then dir="$HOME/$fallback"; fi
+    printf '%s\n' "$dir"
+}
+
 CACHE_DIR="$QS_CACHE_RECORDING"
-SAVE_DIR="${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots"
-RECORD_DIR="${XDG_VIDEOS_DIR:-$HOME/Videos}/Recordings"
+SAVE_DIR="$(xdg_user_dir PICTURES Pictures)/Screenshots"
+RECORD_DIR="$(xdg_user_dir VIDEOS Videos)/Recordings"
 umask 077
 mkdir -p "$QS_RUN_SCREENSHOT" || exit 1
 

@@ -6,6 +6,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import socket
 import subprocess
@@ -19,6 +20,52 @@ SCRIPT = ROOT / "src/scripts/screenshot.sh"
 spec = importlib.util.spec_from_file_location("screenshot_capture", ROOT / "src/scripts/screenshot_capture.py")
 capture = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(capture)
+
+
+class XdgUserDirTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.home = Path(self.temp.name)
+        self.config = self.home / "config"
+        self.config.mkdir()
+        bin_dir = self.home / "bin"
+        bin_dir.mkdir()
+        (bin_dir / "grep").symlink_to(shutil.which("grep"))
+        stub = bin_dir / "xdg-user-dir"
+        stub.write_text("#!/bin/sh\nexit 1\n")
+        stub.chmod(0o755)
+        self.env = {"HOME": str(self.home), "XDG_CONFIG_HOME": str(self.config), "PATH": str(bin_dir)}
+        match = re.search(r"^xdg_user_dir\(\) \{\n.*?^\}", SCRIPT.read_text(), re.MULTILINE | re.DOTALL)
+        self.assertIsNotNone(match, "xdg_user_dir function not found")
+        self.function = match.group()
+
+    def resolve(self):
+        result = subprocess.run(
+            ["/bin/bash", "-c", self.function + "\nxdg_user_dir PICTURES Pictures"],
+            env=self.env, text=True, capture_output=True, check=True,
+        )
+        return result.stdout.strip()
+
+    def test_localized_directory(self):
+        (self.config / "user-dirs.dirs").write_text('XDG_PICTURES_DIR="$HOME/Imagens"\n')
+        self.assertEqual(self.resolve(), str(self.home / "Imagens"))
+
+    def test_environment_overrides_file(self):
+        (self.config / "user-dirs.dirs").write_text('XDG_PICTURES_DIR="$HOME/Imagens"\n')
+        self.env["XDG_PICTURES_DIR"] = str(self.home / "Override")
+        self.assertEqual(self.resolve(), str(self.home / "Override"))
+
+    def test_disabled_directory_falls_back(self):
+        (self.config / "user-dirs.dirs").write_text('XDG_PICTURES_DIR="$HOME/"\n')
+        self.assertEqual(self.resolve(), str(self.home / "Pictures"))
+
+    def test_missing_file_falls_back(self):
+        self.assertEqual(self.resolve(), str(self.home / "Pictures"))
+
+    def test_trailing_slash_is_removed(self):
+        self.env["XDG_PICTURES_DIR"] = str(self.home / "Imagens") + "/"
+        self.assertEqual(self.resolve(), str(self.home / "Imagens"))
 
 
 class CropTests(unittest.TestCase):
