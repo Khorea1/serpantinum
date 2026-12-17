@@ -2,11 +2,24 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 const vm = require('node:vm');
 const { spawnSync } = require('node:child_process');
 
 const root = path.join(__dirname, '../src/quickshell');
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
+
+test('12-hour clock converts midnight, noon and afternoon hours', () => {
+    const source = read('singletons/system/DateTime.qml');
+    const match = source.match(/if \(amPmFormat !== "" && hourFormat\.charAt\(0\) === "h"\) \{\n[\s\S]*?\n\s*\}/);
+    assert.ok(match, '12-hour conversion block not found');
+    for (const [hour, format, expected] of [[0, 'h', '12'], [12, 'h', '12'], [13, 'h', '1'], [23, 'h', '11'], [13, 'hh', '01']]) {
+        const context = vm.createContext({ d: { getHours: () => hour }, hourFormat: format, amPmFormat: 'AP', curHour: String(hour) });
+        vm.runInContext(match[0], context);
+        assert.equal(context.curHour, expected);
+    }
+});
+
 
 test('audio cache preserves identities and isolates output, input, and app lists', () => {
     const context = vm.createContext({});
