@@ -21,6 +21,35 @@ test('12-hour clock converts midnight, noon and afternoon hours', () => {
 });
 
 
+test('font cache detects missing files and empty cache', () => {
+    const source = read('singletons/theme/ThemeBackend.qml');
+    const match = source.match(/(let cmd = "CACHE=.*?\n)([\s\S]*?)(?=\s*cmd \+= "if \[ \\"")/);
+    assert.ok(match, 'font cache stale detection not found');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'font-cache-test-'));
+    try {
+        const sys = path.join(dir, 'system');
+        fs.mkdirSync(sys);
+        const font = path.join(sys, 'font.ttf');
+        const other = path.join(dir, 'other.ttf');
+        const cacheFile = path.join(dir, 'cache');
+        fs.writeFileSync(font, '');
+        fs.writeFileSync(other, '');
+        const cmd = vm.runInNewContext(`${match[1]}${match[2]}\ncmd`, { cacheFile, sys });
+        const stale = contents => {
+            fs.writeFileSync(cacheFile, contents);
+            const result = spawnSync('bash', ['-c', cmd + 'printf "%s\\n" "$STALE"'], { encoding: 'utf8' });
+            assert.ifError(result.error);
+            assert.equal(result.status, 0, result.stderr);
+            return result.stdout.trim();
+        };
+        assert.equal(stale(`Bundled|${font}\nMissing|${dir}/removed.ttf\n`), 'true');
+        assert.equal(stale(`Bundled|${font}\nOther|${other}\n`), 'false');
+        assert.equal(stale(''), 'true');
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+});
+
 test('audio cache preserves identities and isolates output, input, and app lists', () => {
     const context = vm.createContext({});
     vm.runInContext(read('singletons/audio/AudioCache.js').replace(/^\.pragma library\s*/, ''), context);
