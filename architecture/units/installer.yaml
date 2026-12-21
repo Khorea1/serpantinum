@@ -2,8 +2,8 @@ archmap: 2
 doc: unit
 id: installer
 verified:
-  revision: "fc1d528"
-  verified_on: "2026-09-30"
+  revision: "6fe133dd"
+  verified_on: "2026-12-21"
 type: subsystem
 paths: ["install/"]
 entrypoints: ["install/install.sh"]
@@ -19,6 +19,6 @@ components:
     type: service
     paths: ["install/modules/"]
 relations:
-  - {from: .orchestrator, to: .modules, kind: calls, via: "sourced shell modules", evidence: ["install/install.sh:42"], confidence: confirmed}
+  - {from: .orchestrator, to: .modules, kind: calls, via: "sourced shell modules", evidence: ["install/install.sh:42-49"], confidence: confirmed}
   - {from: .modules, to: desktop-shell, kind: writes, via: "filesystem deployment and configuration", confidence: inferred}
   - {from: .modules, to: system-services, kind: calls, via: "package and service commands", confidence: inferred}

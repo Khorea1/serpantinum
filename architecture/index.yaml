@@ -1,14 +1,14 @@
 archmap: 2
 doc: index
 verified:
-  revision: "8c5d3b8"
-  verified_on: "2026-10-07"
+  revision: "6fe133dd"
+  verified_on: "2026-12-21"
 
 project:
   id: serpantinum
   name: "Serpantinum"
   summary: "A Quickshell-based Wayland desktop shell with installer-managed compositor integration."
-  languages: ["QML", "JavaScript", "Bash", "Python", "Lua"]
+  languages: ["QML", "JavaScript", "Bash", "Python", "Lua", "Nix"]
   source:
     branch: "master"
 
@@ -44,6 +44,6 @@ views:
     summary: "Runtime and installation subsystems with their external dependencies."
 
 relations:
-  - {from: desktop-user, to: installer, kind: calls, via: "interactive shell", evidence: ["README.md:42", "install/install.sh:1"], confidence: confirmed}
-  - {from: desktop-user, to: desktop-shell, kind: calls, via: "desktop interaction", evidence: ["src/quickshell/Shell.qml:4"], confidence: confirmed}
+  - {from: desktop-user, to: installer, kind: calls, via: "interactive shell", evidence: ["README.md:269", "install/install.sh:1"], confidence: confirmed}
+  - {from: desktop-user, to: desktop-shell, kind: calls, via: "desktop interaction", evidence: ["src/quickshell/Shell.qml:6"], confidence: confirmed}
   - {from: wayland-compositor, to: desktop-shell, kind: calls, via: "Wayland and Quickshell APIs", evidence: ["src/quickshell/Main.qml:6"], confidence: confirmed}

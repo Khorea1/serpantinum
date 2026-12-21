@@ -2,8 +2,8 @@ archmap: 2
 doc: unit
 id: compositor-config
 verified:
-  revision: "fc1d528"
-  verified_on: "2026-09-30"
+  revision: "6fe133dd"
+  verified_on: "2026-12-21"
 type: subsystem
 paths: ["compositors/"]
 entrypoints: ["compositors/hyprland/hyprland.lua", "compositors/niri/config.kdl", "compositors/sway/config"]

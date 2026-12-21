@@ -2,8 +2,8 @@ archmap: 2
 doc: unit
 id: desktop-shell
 verified:
-  revision: "8c5d3b8"
-  verified_on: "2026-10-07"
+  revision: "6fe133dd"
+  verified_on: "2026-12-21"
 type: app
 paths: ["src/quickshell/", "src/scripts/", "src/assets/", "bin/"]
 entrypoints: ["bin/serpantinumd", "src/quickshell/Shell.qml"]
@@ -11,7 +11,7 @@ tech: ["Quickshell", "QML", "JavaScript", "Bash", "Python"]
 status: active
 invariants:
   - text: "Runtime translation lookup falls back to English and then to the untranslated key."
-    evidence: ["src/scripts/i18n.sh:77-97"]
+    evidence: ["src/scripts/i18n.sh:87-97"]
     confidence: confirmed
 components:
   launcher:
@@ -23,11 +23,11 @@ components:
     type: module
     paths: ["src/quickshell/"]
   host-scripts:
-    summary: "Provides configuration, localization, media, display, screenshot, update, and system helpers."
+    summary: "Provides configuration, localization, media, display, screenshot, wallpaper, weather, lock, update, and system helpers."
     type: adapter
     paths: ["src/scripts/"]
 relations:
-  - {from: .launcher, to: .ui, kind: calls, via: "quickshell process", evidence: ["bin/serpantinumd:14"], confidence: confirmed}
+  - {from: .launcher, to: .ui, kind: calls, via: "quickshell process", evidence: ["bin/serpantinumd:296"], confidence: confirmed}
   - {from: .ui, to: .host-scripts, kind: calls, via: "Quickshell process execution", confidence: inferred}
   - {from: .ui, to: wayland-compositor, kind: calls, via: "Wayland and Quickshell APIs", evidence: ["src/quickshell/Main.qml:6"], confidence: confirmed}
   - {from: .host-scripts, to: system-services, kind: calls, via: "host commands and APIs", confidence: inferred}
