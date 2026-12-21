@@ -1,0 +1,20 @@
+flowchart LR
+    desktop_user(["desktop-user"])
+    installer["installer"]
+    compositor_config["compositor-config"]
+    wayland_compositor(["wayland-compositor"])
+    system_services(["system-services"])
+    subgraph desktop_shell["desktop-shell"]
+        desktop_shell_launcher["launcher"]
+        desktop_shell_ui["ui"]
+        desktop_shell_host_scripts["host-scripts"]
+    end
+    desktop_user -->|interactive shell| installer
+    desktop_user -->|desktop interaction| desktop_shell
+    wayland_compositor -->|Wayland and Quickshell APIs| desktop_shell
+    compositor_config -->|compositor-native configuration| wayland_compositor
+    desktop_shell_launcher -->|quickshell process| desktop_shell_ui
+    desktop_shell_ui -.->|Quickshell process execution| desktop_shell_host_scripts
+    desktop_shell_ui -->|Wayland and Quickshell APIs| wayland_compositor
+    desktop_shell_host_scripts -.->|host commands and APIs| system_services
+

@@ -19,6 +19,6 @@ components:
     type: service
     paths: ["install/modules/"]
 relations:
-  - {from: .orchestrator, to: .modules, kind: calls, via: "sourced shell modules", evidence: ["install/install.sh:21"], confidence: confirmed}
+  - {from: .orchestrator, to: .modules, kind: calls, via: "sourced shell modules", evidence: ["install/install.sh:42"], confidence: confirmed}
   - {from: .modules, to: desktop-shell, kind: writes, via: "filesystem deployment and configuration", confidence: inferred}
   - {from: .modules, to: system-services, kind: calls, via: "package and service commands", confidence: inferred}

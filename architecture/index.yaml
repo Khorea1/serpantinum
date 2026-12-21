@@ -1,8 +1,8 @@
 archmap: 2
 doc: index
 verified:
-  revision: "fc1d528"
-  verified_on: "2026-09-30"
+  revision: "8c5d3b8"
+  verified_on: "2026-10-07"
 
 project:
   id: serpantinum
@@ -44,6 +44,6 @@ views:
     summary: "Runtime and installation subsystems with their external dependencies."
 
 relations:
-  - {from: desktop-user, to: installer, kind: calls, via: "interactive shell", evidence: ["README.md:20", "install/install.sh:1"], confidence: confirmed}
+  - {from: desktop-user, to: installer, kind: calls, via: "interactive shell", evidence: ["README.md:42", "install/install.sh:1"], confidence: confirmed}
   - {from: desktop-user, to: desktop-shell, kind: calls, via: "desktop interaction", evidence: ["src/quickshell/Shell.qml:4"], confidence: confirmed}
   - {from: wayland-compositor, to: desktop-shell, kind: calls, via: "Wayland and Quickshell APIs", evidence: ["src/quickshell/Main.qml:6"], confidence: confirmed}

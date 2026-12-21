@@ -2,8 +2,8 @@ archmap: 2
 doc: unit
 id: desktop-shell
 verified:
-  revision: "fc1d528"
-  verified_on: "2026-09-30"
+  revision: "8c5d3b8"
+  verified_on: "2026-10-07"
 type: app
 paths: ["src/quickshell/", "src/scripts/", "src/assets/", "bin/"]
 entrypoints: ["bin/serpantinumd", "src/quickshell/Shell.qml"]
@@ -11,7 +11,7 @@ tech: ["Quickshell", "QML", "JavaScript", "Bash", "Python"]
 status: active
 invariants:
   - text: "Runtime translation lookup falls back to English and then to the untranslated key."
-    evidence: ["src/scripts/i18n.sh:42"]
+    evidence: ["src/scripts/i18n.sh:77-97"]
     confidence: confirmed
 components:
   launcher:
