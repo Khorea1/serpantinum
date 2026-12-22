@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 
-rm -f /tmp/serpantinumd.lock /tmp/serpantinumd.pid 2>/dev/null
+# Run in our own systemd scope so stopping the session target below does
+# not kill this script before the compositor exits.
+if [ "$1" != --detached ] && systemd-run --user --scope --quiet true &>/dev/null; then
+    exec systemd-run --user --scope --quiet bash "$0" --detached
+fi
+
+rm -f "${XDG_RUNTIME_DIR:-/tmp}/serpantinumd.pid" /tmp/serpantinumd.pid 2>/dev/null
 
 if command -v systemctl &>/dev/null; then
     systemctl --user stop graphical-session.target 2>/dev/null
