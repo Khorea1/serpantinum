@@ -1,0 +1,55 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const os = require("node:os");
+const { spawnSync } = require("node:child_process");
+
+const root = path.join(__dirname, "..");
+const read = name => fs.readFileSync(path.join(root, name), "utf8");
+
+test("localized XDG picture/video dirs drive wallpaper defaults", () => {
+    const caching = read("src/quickshell/singletons/system/Caching.qml");
+    assert.match(caching, /xdgPicturesDir: xdgUserDir\("PICTURES", "Pictures"\)/);
+    assert.match(caching, /user-dirs\.dirs/);
+    for (const name of ["src/quickshell/guide/theme/ThemeTab.qml",
+        "src/quickshell/wallpaper/WallpaperPicker.qml"]) {
+        assert.match(read(name), /Caching\.xdgPicturesDir \+ "\/Wallpapers"/, name);
+        assert.doesNotMatch(read(name), /HOME"\) \+ "\/Pictures\/Wallpapers"/, name);
+    }
+});
+
+test("installer installs wallpapers into the saved dir", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "deploy-wp-"));
+    try {
+        fs.mkdirSync(path.join(dir, ".config/serpantinum"), { recursive: true });
+        fs.writeFileSync(path.join(dir, ".config/user-dirs.dirs"),
+            'XDG_PICTURES_DIR="$HOME/Imagens"\n');
+        const run = () => spawnSync("bash", ["-c",
+            'source "$1/install/modules/deploy.sh"; get_wallpaper_dir', "_", root],
+            { encoding: "utf8", env: { ...process.env, HOME: dir, XDG_CONFIG_HOME: path.join(dir, ".config") } });
+        assert.equal(run().stdout.trim(), path.join(dir, "Imagens/Wallpapers"));
+        fs.writeFileSync(path.join(dir, ".config/serpantinum/settings.json"),
+            JSON.stringify({ wallpaperDir: path.join(dir, "custom") }));
+        assert.equal(run().stdout.trim(), path.join(dir, "custom"));
+        fs.writeFileSync(path.join(dir, ".config/serpantinum/settings.json"), "not json");
+        assert.equal(run().stdout.trim(), path.join(dir, "Imagens/Wallpapers"));
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+    assert.doesNotMatch(read("install/modules/deploy.sh"),
+        /cp "\$(file|pic)" "\$wallpaper_dir\/" 2>\/dev\/null \|\| true/);
+});
+
+test("matugen reruns only when the theme signature changes", () => {
+    const source = read("src/quickshell/singletons/theme/ThemeBackend.qml");
+    assert.match(source, /_lastThemeSignature/);
+    assert.match(source, /if \(themeChanged && typeof Matugen/);
+});
+
+test("DDG fetch retries through safe_fetch only", () => {
+    const source = read("src/scripts/wallpaper/get_ddg_links.py");
+    assert.match(source, /safe_fetch\.fetch\(/);
+    assert.match(source, /except \(safe_fetch\.UnsafeUrlError, safe_fetch\.FetchError\):/);
+    assert.doesNotMatch(source, /urllib\.request\.urlopen|http\.client\.HTTP/);
+});

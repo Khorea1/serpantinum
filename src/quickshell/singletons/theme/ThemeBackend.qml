@@ -48,6 +48,7 @@ Item {
     property string matugenConfigPath: (typeof Caching !== "undefined" && Caching.stateDir ? Caching.stateDir : ((Quickshell.env("HOME") ?? "") + "/.local/state/serpantinum")) + "/qs_matugen_colors.json"
 
     property bool _readInProgress: false
+    property string _lastThemeSignature: ""
     property var matugenColors: null
 
     property var availableFontPaths: ({})
@@ -244,10 +245,16 @@ Item {
 
         let customColors = themeConfig.colors || themeConfig.palette || (themeConfig.base !== undefined ? themeConfig : null);
 
-        if (root.isMatugenTheme()) {
+        let isMatugen = root.isMatugenTheme();
+        let signature = JSON.stringify([isMatugen, themeConfig.mode, themeConfig.schemeType,
+            customColors, themeConfig.wallpaper, Config.getSetting("wallpaper", "")]);
+        let themeChanged = signature !== root._lastThemeSignature;
+        root._lastThemeSignature = signature;
+
+        if (isMatugen) {
             root.applyMatugenColors();
-            let wp = themeConfig.wallpaper || Config.getSetting("wallpaper", "");
-            if (typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
+            if (themeChanged && typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
+                let wp = themeConfig.wallpaper || Config.getSetting("wallpaper", "");
                 Matugen.generate(wp, themeConfig.mode, themeConfig.schemeType);
             }
             root._readInProgress = false;

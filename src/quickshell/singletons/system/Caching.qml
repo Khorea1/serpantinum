@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 
 QtObject {
     id: root
@@ -12,6 +13,29 @@ QtObject {
 
     readonly property string home: Quickshell.env("HOME")
     readonly property string xdgRuntimeDir: Quickshell.env("XDG_RUNTIME_DIR")
+    readonly property string xdgConfigHome: Quickshell.env("XDG_CONFIG_HOME") || (home + "/.config")
+    readonly property string xdgPicturesDir: xdgUserDir("PICTURES", "Pictures")
+    readonly property string xdgVideosDir: xdgUserDir("VIDEOS", "Videos")
+
+    property FileView _userDirsFile: FileView {
+        path: root.xdgConfigHome + "/user-dirs.dirs"
+        blockLoading: true
+        printErrors: false
+    }
+    // Referenced by xdgUserDir so the readonly dirs re-evaluate once loaded.
+    readonly property string _userDirsText: _userDirsFile ? (_userDirsFile.text() || "") : ""
+
+    function xdgUserDir(kind, fallback) {
+        let name = "XDG_" + kind + "_DIR";
+        let dir = Quickshell.env(name) || "";
+        if (!dir) {
+            let match = root._userDirsText.match(new RegExp("^\\s*" + name + "\\s*=\\s*\"?([^\"\\n]*)\"?", "m"));
+            if (match) dir = match[1].replace(/\$\{HOME\}|\$HOME/g, home);
+        }
+        dir = dir.replace(/\/+$/, "");
+        if (!dir || dir === home) return home + "/" + fallback;
+        return dir;
+    }
 
     readonly property string cacheDir: Quickshell.env("QS_CACHE_DIR") ? Quickshell.env("QS_CACHE_DIR") : (home + "/.cache/serpantinum")
     readonly property string stateDir: Quickshell.env("QS_STATE_DIR") ? Quickshell.env("QS_STATE_DIR") : (home + "/.local/state/serpantinum")
