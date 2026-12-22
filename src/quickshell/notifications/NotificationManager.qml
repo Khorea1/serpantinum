@@ -19,6 +19,8 @@ Item {
     property bool sysPanelOpen: false
     property real lastNotifTime: 0
     property bool _isBatchUpdating: false
+    readonly property int maxLiveHistory: 150
+    readonly property int maxPersistedHistory: 500
 
     // ─── Unread tracking ──────────────────────────────────────────────
     property var seenNotifications: []
@@ -279,8 +281,11 @@ Item {
             read: notifData.read !== undefined ? notifData.read : false
         };
         let newList = [entry, ...historyList];
-        const maxCount = 500;
-        if (newList.length > maxCount) newList = newList.slice(0, maxCount);
+        if (newList.length > root.maxPersistedHistory) {
+            for (const dropped of newList.slice(root.maxPersistedHistory))
+                root._deleteCachedImage(dropped.image);
+            newList = newList.slice(0, root.maxPersistedHistory);
+        }
         historyList = newList;
         saveHistory();
     }
@@ -324,7 +329,7 @@ Item {
                     read: item.read !== undefined ? item.read : false
                 });
             }
-            historyList = loaded;
+            historyList = loaded.slice(0, root.maxPersistedHistory);
             historyLoaded = true;
         } catch (e) {
             console.warn("NotificationManager: load history failed:", e);
@@ -408,6 +413,14 @@ Item {
             if (historyModel.get(i).uid === uid) historyModel.remove(i, 1);
         }
         rebuildGroups();
+    }
+
+    // Cap live center entries (upstream c30a8065); persisted history keeps
+    // its own larger cap above. Trimmed notifications are dismissed so no
+    // live object or popup row outlives its center entry.
+    function trimHistory() {
+        for (const uid of State.trimUids(liveRows(), root.maxLiveHistory))
+            dismissNotification(uid);
     }
 
     // A popup timeout is not a dismissal from the notification center.
@@ -795,6 +808,7 @@ Item {
             const shouldKeepInCenter = !n.transient && !policy.hideFromCenter;
             if (shouldKeepInCenter) {
                 historyModel.insert(0, notifData);
+                root.trimHistory();
                 if (typeof Config !== "undefined" && Config.getSetting) {
                     const _hiCfg = Config.getSetting("notifications", { historyEnabled: true });
                     if (_hiCfg.historyEnabled !== false && !policy.disableHistory) {
