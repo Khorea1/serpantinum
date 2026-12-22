@@ -18,6 +18,10 @@ Scope {
     id: root
 
     property string freezeTimestamp: ""
+    property bool capturing: false
+    property bool relockPending: false
+    property int shownSurfaces: 0
+    property string pendingPassword: ""
     property bool isUnlocking: false
     property int resumeRevision: 0
     readonly property var communityLockBackend: LockLayoutStore
@@ -48,7 +52,7 @@ Scope {
     }
 
     function updateScreenCount() {
-        root.connectedScreenCount = Quickshell.screens ? Quickshell.screens.length : 1;
+        root.connectedScreenCount = Quickshell.screens ? Math.max(1, Quickshell.screens.length) : 1;
     }
 
     Component.onCompleted: {
@@ -56,6 +60,7 @@ Scope {
         root.updateDeInfo();
         root.updateScreenCount();
         Quickshell.execDetached(["rm", "-f", Caching.getRunDir("lock") + "/locked"]);
+        root.removeFreezeFiles("*");
     }
 
     Component.onDestruction: {
@@ -134,18 +139,23 @@ Scope {
         command: {
             let cmd = "dir=$1; ts=$2; shift 2; mkdir -p \"$dir\"; " +
                 "if [ \"$#\" -gt 0 ]; then first=$1; " +
-                "for m in \"$@\"; do grim -o \"$m\" -l 0 \"$dir/lock_freeze_${m}_${ts}.png\" & done; wait; " +
+                "for m in \"$@\"; do timeout 3 grim -o \"$m\" -l 0 \"$dir/lock_freeze_${m}_${ts}.png\" & done; wait; " +
                 "ln -sf \"$dir/lock_freeze_${first}_${ts}.png\" \"$dir/lock_freeze_default_${ts}.png\" 2>/dev/null || cp -f \"$dir/lock_freeze_${first}_${ts}.png\" \"$dir/lock_freeze_default_${ts}.png\" 2>/dev/null || true; " +
-                "else grim -l 0 \"$dir/lock_freeze_default_${ts}.png\" || exit 1; fi";
+                "else timeout 3 grim -l 0 \"$dir/lock_freeze_default_${ts}.png\" || exit 1; fi";
             return ["bash", "-c", cmd, "_", Caching.getRunDir("screenshot"), String(timeStamp)].concat(screenNames || []);
         }
 
         onExited: (exitCode) => {
-            grimTimeoutTimer.stop();
+            if (!root.capturing) {
+                // Lock already happened via the timeout; just clean up.
+                root.removeFreezeFiles(timeStamp);
+                return;
+            }
             if (exitCode === 0) {
                 root.freezeTimestamp = timeStamp;
             } else {
                 root.freezeTimestamp = "";
+                root.removeFreezeFiles(timeStamp);
             }
             root.doLock();
         }
@@ -155,14 +165,49 @@ Scope {
         id: grimTimeoutTimer
         interval: 500
         repeat: false
-        onTriggered: {
-            grimLockSnapProcess.running = false;
-            root.doLock();
+        onTriggered: root.doLock()
+    }
+
+    function removeFreezeFiles(timeStamp) {
+        Quickshell.execDetached(["bash", "-c", "rm -f \"$1\"/lock_freeze_*_$2.png", "rm-freeze", Caching.getRunDir("screenshot"), String(timeStamp)]);
+    }
+
+    function surfaceShown() {
+        root.shownSurfaces++;
+        root.markLockedWhenShown();
+    }
+
+    function markLockedWhenShown() {
+        // suspend.sh waits for this marker: only signal once every lock
+        // surface has actually presented a frame and the lock is secure.
+        if (rootLock.secure && root.shownSurfaces >= root.connectedScreenCount) {
+            Quickshell.execDetached(["touch", Caching.getRunDir("lock") + "/locked"]);
         }
     }
 
+    function submitPassword(text) {
+        if (!text || text.length === 0 || lockUI.authenticating || root.isUnlocking) return;
+        lockUI.authenticating = true;
+        lockUI.statusText = I18n.t("lock.status.authenticating");
+        lockUI.failed = false;
+        if (pam.responseRequired) pam.respond(text);
+        else root.pendingPassword = text;
+    }
+
+    function clearPendingPassword() {
+        if (root.pendingPassword === "") return;
+        root.pendingPassword = "";
+        lockUI.authenticating = false;
+        lockUI.statusText = I18n.t("lock.status.locked");
+    }
+
     function lock() {
-        if (rootLock.locked) return;
+        if (root.isUnlocking) root.relockPending = true;
+        if (rootLock.locked || root.capturing) return;
+        if (grimLockSnapProcess.running) {
+            root.doLock();
+            return;
+        }
         let ts = Date.now().toString();
         let mons = [];
         if (Quickshell.screens) {
@@ -174,12 +219,16 @@ Scope {
         }
         grimLockSnapProcess.screenNames = mons;
         grimLockSnapProcess.timeStamp = ts;
-        grimLockSnapProcess.running = false;
+        root.capturing = true;
         grimLockSnapProcess.running = true;
         grimTimeoutTimer.restart();
     }
 
     function doLock() {
+        root.capturing = false;
+        root.relockPending = false;
+        root.shownSurfaces = 0;
+        root.clearPendingPassword();
         grimTimeoutTimer.stop();
         SystemInfo.fetch();
         root.updateDeInfo();
@@ -196,18 +245,24 @@ Scope {
     function finishUnlock() {
         if (root.isUnlocking) return;
         root.isUnlocking = true;
+        root.pendingPassword = "";
+        Quickshell.execDetached(["rm", "-f", Caching.getRunDir("lock") + "/locked"]);
     }
 
     function completeUnlock() {
-        if (!rootLock.locked) return;
+        if (!rootLock.locked || !root.isUnlocking) return;
         rootLock.locked = false;
         root.isUnlocking = false;
         kbWaiter.running = false;
         kbPoller.running = false;
         Quickshell.execDetached(["rm", "-f", Caching.getRunDir("lock") + "/locked"]);
         if (root.freezeTimestamp !== "") {
-            Quickshell.execDetached(["bash", "-c", "rm -f " + Caching.getRunDir("screenshot") + "/lock_freeze_*_" + root.freezeTimestamp + ".png"]);
+            root.removeFreezeFiles(root.freezeTimestamp);
             root.freezeTimestamp = "";
+        }
+        if (root.relockPending) {
+            root.relockPending = false;
+            Qt.callLater(root.lock);
         }
     }
 
@@ -239,11 +294,19 @@ Scope {
     PamContext {
         id: pam
 
+        onResponseRequiredChanged: {
+            if (!responseRequired || root.pendingPassword === "") return;
+            let text = root.pendingPassword;
+            root.pendingPassword = "";
+            respond(text);
+        }
+
         onCompleted: (result) => {
             lockUI.authenticating = false;
             if (result === PamResult.Success) {
                 root.finishUnlock();
             } else {
+                root.clearPendingPassword();
                 lockUI.failed = true;
                 lockUI.statusText = I18n.t("lock.status.access_denied");
                 pamActionTimer.start();
@@ -257,10 +320,12 @@ Scope {
         onExited: {
             SystemInfo.fetch();
             root.updateDeInfo();
-            pamActionTimer.restart();
             kbPollerRestartTimer.restart();
             root.resumeRevision++;
-            if (rootLock.locked) {
+            if (rootLock.locked && !root.isUnlocking) {
+                // Auth immediately after resume; an early Enter is queued
+                // in pendingPassword until PAM asks for the response.
+                pamActionTimer.stop();
                 pam.start();
             }
         }
@@ -279,18 +344,32 @@ Scope {
     WlSessionLock {
         id: rootLock
         locked: false
+        onSecureChanged: root.markLockedWhenShown()
         onLockedChanged: {
-            let lockFile = Caching.getRunDir("lock") + "/locked";
-            if (locked) {
-                Quickshell.execDetached(["touch", lockFile]);
-            } else {
-                Quickshell.execDetached(["rm", "-f", lockFile]);
-            }
+            if (!locked) Quickshell.execDetached(["rm", "-f", Caching.getRunDir("lock") + "/locked"]);
         }
 
         surface: Component {
             WlSessionLockSurface {
                 id: surface
+                property int framesSwapped: 0
+
+                Connections {
+                    target: rootLock
+                    function onLockedChanged() {
+                        if (rootLock.locked) surface.framesSwapped = 0;
+                    }
+                }
+
+                Connections {
+                    target: screenRoot.Window.window
+                    enabled: surface.framesSwapped < 2
+                    function onFrameSwapped() {
+                        surface.framesSwapped++;
+                        if (surface.framesSwapped === 1) screenRoot.Window.window.update();
+                        else root.surfaceShown();
+                    }
+                }
 
                 FocusScope {
                     id: screenRoot
@@ -504,6 +583,12 @@ Scope {
                     }
 
                     Keys.onPressed: (event) => {
+                        // A stalled compositor can hold back the key release
+                        // (e.g. on resume); only Backspace auto-repeats.
+                        if (event.isAutoRepeat && event.key !== Qt.Key_Backspace) {
+                            event.accepted = true;
+                            return;
+                        }
                         if (!screenRoot.isPlayingIntro && !screenRoot.isUnlocking) {
                             if (!screenRoot.inputActive) {
                                 if (event.key !== Qt.Key_Escape) {
@@ -525,12 +610,7 @@ Scope {
                                     passwordInput.clear();
                                     event.accepted = true;
                                 } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                                    if (passwordInput.text.length > 0 && pam.responseRequired && !lockUI.authenticating) {
-                                        lockUI.authenticating = true;
-                                        lockUI.statusText = I18n.t("lock.status.authenticating");
-                                        lockUI.failed = false;
-                                        pam.respond(passwordInput.text);
-                                    }
+                                    root.submitPassword(passwordInput.text);
                                     event.accepted = true;
                                 } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
                                     event.accepted = true;
@@ -1455,12 +1535,7 @@ Scope {
                                                 }
 
                                                 onAccepted: (finalText) => {
-                                                    if (finalText.length > 0 && pam.responseRequired && !lockUI.authenticating) {
-                                                        lockUI.authenticating = true;
-                                                        lockUI.statusText = I18n.t("lock.status.authenticating");
-                                                        lockUI.failed = false;
-                                                        pam.respond(finalText);
-                                                    }
+                                                    root.submitPassword(finalText);
                                                 }
 
                                                 onTextEdited: (newText) => {

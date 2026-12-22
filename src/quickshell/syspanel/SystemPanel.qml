@@ -108,6 +108,7 @@ Item {
     property bool isDraggingVol: false
     property bool isDraggingBri: false
     property bool usesDdcBrightness: false
+    property bool brightnessAvailable: true
 
     property bool btStateBeforeAirplane: false
     property bool wifiStateBeforeAirplane: true
@@ -256,7 +257,11 @@ Item {
         command: ["bash", Caching.qsDir + "/../scripts/brightness.sh", "backend"]
         running: true
         stdout: StdioCollector {
-            onStreamFinished: root.usesDdcBrightness = this.text.trim() === "ddc"
+            onStreamFinished: {
+                let backend = this.text.trim();
+                root.usesDdcBrightness = backend === "ddc";
+                root.brightnessAvailable = backend !== "none" && backend !== "";
+            }
         }
     }
 
@@ -669,6 +674,7 @@ Item {
                         }
 
                         RowLayout {
+                            visible: root.brightnessAvailable
                             Layout.fillWidth: true
                             spacing: root.s(10)
 
