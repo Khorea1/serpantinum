@@ -53,3 +53,19 @@ test("DDG fetch retries through safe_fetch only", () => {
     assert.match(source, /except \(safe_fetch\.UnsafeUrlError, safe_fetch\.FetchError\):/);
     assert.doesNotMatch(source, /urllib\.request\.urlopen|http\.client\.HTTP/);
 });
+
+test("remaining consumers use localized XDG dirs", () => {
+    assert.match(read("src/quickshell/reusables/inputs/ImagePicker.qml"),
+        /Caching\.xdgPicturesDir/);
+    assert.match(read("src/quickshell/reusables/inputs/ImagePicker.qml"),
+        /Caching\.xdgVideosDir/);
+    assert.match(read("src/quickshell/wallpaper/WallpaperCarousel.qml"),
+        /Caching\.xdgPicturesDir \+ "\/Wallpapers"/);
+    for (const name of ["src/quickshell/reusables/inputs/Dropdown.qml",
+        "src/quickshell/launcher/Launcher.qml",
+        "src/quickshell/popouts/DesktopMenu.qml"]) {
+        assert.match(read(name), /Caching\.xdgPicturesDir/, name);
+    }
+    assert.doesNotMatch(read("src/quickshell/popouts/DesktopMenu.qml"),
+        /STATE_FILE='" \+ stateFile/);
+});

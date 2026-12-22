@@ -138,7 +138,9 @@ Item {
                 "if base and os.path.isdir(base):\n" +
                 "    search_roots.append(base)\n" +
                 "else:\n" +
-                "    search_roots = [home, os.path.join(home, 'Pictures'), os.path.join(home, 'Wallpapers'), os.path.join(home, 'Videos'), '/usr/share/backgrounds', '/usr/share/wallpapers']\n" +
+                "    pics = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] else os.path.join(home, 'Pictures')\n" +
+                "    vids = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] else os.path.join(home, 'Videos')\n" +
+                "    search_roots = list(dict.fromkeys([home, pics, os.path.join(pics, 'Wallpapers'), os.path.join(home, 'Pictures'), os.path.join(home, 'Wallpapers'), vids, os.path.join(home, 'Videos'), '/usr/share/backgrounds', '/usr/share/wallpapers']))\n" +
                 "for r in search_roots:\n" +
                 "    if not os.path.isdir(r): continue\n" +
                 "    dirs.add(r)\n" +
@@ -152,7 +154,7 @@ Item {
                 "            dirs.add(root_dir)\n" +
                 "for d in sorted(list(dirs), key=lambda x: (x.count(os.sep), x.lower()))[:60]:\n" +
                 "    print(d)\n";
-            return ["python3", "-c", pyScript, targetQuery];
+            return ["python3", "-c", pyScript, targetQuery, Caching.xdgPicturesDir, Caching.xdgVideosDir];
         }
         stdout: StdioCollector {
             onStreamFinished: {
