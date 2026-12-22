@@ -32,6 +32,12 @@ function groups(rows) {
     return Array.from(byKey.values());
 }
 
+// Rows are newest-first; returns uids past the cap, oldest first.
+function trimUids(rows, maxCount) {
+    if (!Array.isArray(rows) || rows.length <= maxCount) return [];
+    return rows.slice(maxCount).map(row => row.uid).reverse();
+}
+
 function matchingLiveUid(entry, rows) {
     if (!entry || !entry.id) return null;
     const row = rows.find(row => row.historyId === entry.id && row.uid === entry.uid);
