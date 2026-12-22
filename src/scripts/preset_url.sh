@@ -9,6 +9,7 @@ if [[ "${1:-}" == --register ]]; then
     python3 -I - "$SCRIPT_DIR/preset_url.sh" "$qs" <<'PY'
 import os
 from pathlib import Path
+import re
 import sys
 
 script, shell = sys.argv[1:]
@@ -17,8 +18,12 @@ data = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share')
 def quoted(value):
     if any(ord(char) < 32 for char in value):
         raise ValueError('Control character in desktop entry argument')
+    # Desktop Entry spec: quote only when the argument needs it; some
+    # openers keep the quotes literally and then cannot run the handler.
+    if value and re.fullmatch(r'[A-Za-z0-9._/+=:,-]+', value):
+        return value.replace('%', '%%')
     value = value.replace('%', '%%').replace('\\', '\\\\').replace('"', '\\"').replace('`', '\\`').replace('$', '\\$')
-    return '"' + value.replace('\\', '\\\\') + '"'
+    return '"' + value + '"'
 
 entry = ('[Desktop Entry]\nType=Application\nName=Serpantinum presets\nNoDisplay=true\nTerminal=false\n'
          + 'Exec=env ' + quoted('SERPANTINUM_QUICKSHELL=' + shell) + ' bash ' + quoted(script) + ' %u\n'

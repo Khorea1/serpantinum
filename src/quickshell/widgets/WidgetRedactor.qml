@@ -18,7 +18,14 @@ Scope {
     readonly property var activeWidgetsModel: (redactorWindowLoader.item && redactorWindowLoader.item.activeWidgetsModel) ? redactorWindowLoader.item.activeWidgetsModel : null
 
     function open(mon, widgetId) {
-        root.targetMonitorName = (mon && typeof mon === "string") ? mon.trim() : "";
+        let target = (mon && typeof mon === "string") ? mon.trim() : "";
+        if (target === "" && root.isActive) {
+            target = root.targetMonitorName;
+        } else if (target === "") {
+            let focused = ScreenResolver.resolve();
+            target = focused ? focused.name : "";
+        }
+        root.targetMonitorName = target;
         root.targetSelectedWidgetId = (widgetId && typeof widgetId === "string") ? widgetId.trim() : "";
 
         if (redactorWindowLoader.item) {
@@ -34,7 +41,7 @@ Scope {
         root.isActive = true;
 
         if (Caching.runDir) {
-            Quickshell.execDetached(["bash", "-c", "rm -f '" + Caching.runDir + "/redactor_selected_widget' '" + Caching.runDir + "/redactor_target_monitor'"]);
+            Quickshell.execDetached(["rm", "-f", "--", Caching.runDir + "/redactor_selected_widget", Caching.runDir + "/redactor_target_monitor"]);
         }
     }
 
@@ -43,11 +50,10 @@ Scope {
             redactorWindowLoader.item.redactorMode.selectedId = "";
         }
         root.targetSelectedWidgetId = "";
-        root.targetMonitorName = "";
         root.isActive = false;
 
         if (Caching.runDir) {
-            Quickshell.execDetached(["bash", "-c", "rm -f '" + Caching.runDir + "/redactor_selected_widget' '" + Caching.runDir + "/redactor_target_monitor'"]);
+            Quickshell.execDetached(["rm", "-f", "--", Caching.runDir + "/redactor_selected_widget", Caching.runDir + "/redactor_target_monitor"]);
         }
     }
 
