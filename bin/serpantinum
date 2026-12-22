@@ -9,6 +9,15 @@ source "$SERPANTINUM_DIR/scripts/caching.sh"
 source "$SERPANTINUM_DIR/scripts/config.sh"
 source "$SERPANTINUM_DIR/scripts/i18n.sh"
 
+# Daemon lock/pid live in XDG_RUNTIME_DIR (private, per-session); /tmp is
+# only the legacy location older daemons used, kept for takeover.
+DAEMON_RUN_DIR="${XDG_RUNTIME_DIR:-/tmp}"
+[ -d "$DAEMON_RUN_DIR" ] || DAEMON_RUN_DIR="/tmp"
+DAEMON_PID_FILE="$DAEMON_RUN_DIR/serpantinumd.pid"
+DAEMON_LOCK_FILE="$DAEMON_RUN_DIR/serpantinumd.lock"
+LEGACY_PID_FILE="/tmp/serpantinumd.pid"
+LEGACY_LOCK_FILE="/tmp/serpantinumd.lock"
+
 if [ -z "$MAIN_QML" ]; then
     export MAIN_QML="$(find "$SERPANTINUM_DIR/quickshell" -type f \( -name "Shell.qml" -o -name "Bar.qml" \) 2>/dev/null | head -n 1)"
 fi
@@ -27,6 +36,36 @@ is_alive() {
         return 0
     fi
     return 0
+}
+
+is_daemon() {
+    local pid="$1"
+    [ -n "$pid" ] && is_alive "$pid" || return 1
+    [[ "$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)" == *serpantinumd* ]]
+}
+
+legacy_daemon_pid() {
+    [ "$LEGACY_PID_FILE" != "$DAEMON_PID_FILE" ] || return 0
+    local pid
+    pid="$(cat "$LEGACY_PID_FILE" 2>/dev/null)"
+    is_daemon "$pid" && echo "$pid"
+}
+
+daemon_pid() {
+    local pid=""
+    [ -f "$DAEMON_PID_FILE" ] && pid="$(cat "$DAEMON_PID_FILE" 2>/dev/null)"
+    if is_alive "$pid"; then
+        echo "$pid"
+    else
+        legacy_daemon_pid
+    fi
+}
+
+kill_other_daemons() {
+    local signal="$1" pid
+    for pid in $(pgrep -f "serpantinumd" 2>/dev/null); do
+        [ "$pid" != "$$" ] && kill -"$signal" "$pid" 2>/dev/null
+    done
 }
 
 terminate_and_wait() {
@@ -174,20 +213,18 @@ show_ipc_help() {
 
 ensure_daemon() {
     local pid=""
-    if [ -f "/tmp/serpantinumd.pid" ]; then
-        pid="$(cat "/tmp/serpantinumd.pid" 2>/dev/null)"
-    fi
+    pid="$(daemon_pid)"
 
     if [ -z "$pid" ] || ! is_alive "$pid"; then
-        rm -f "/tmp/serpantinumd.pid" 2>/dev/null
-        rm -f "/tmp/serpantinumd.lock" 2>/dev/null
+        # Stale pid file only; never unlink the lock (see serpantinumd).
+        rm -f "$DAEMON_PID_FILE" 2>/dev/null
 
         [ "$VERBOSE" = true ] && echo "$(t "cli.starting_daemon")"
         "$BIN_DIR/serpantinumd" start > /dev/null 2>&1 &
 
         local count=0
         while [ "$count" -lt 15 ]; do
-            if [ -f "/tmp/serpantinumd.pid" ] && is_alive "$(cat "/tmp/serpantinumd.pid" 2>/dev/null)"; then
+            if [ -f "$DAEMON_PID_FILE" ] && is_alive "$(cat "$DAEMON_PID_FILE" 2>/dev/null)"; then
                 break
             fi
             sleep 0.1
@@ -226,9 +263,11 @@ fi
 
 if [[ "$1" == "kill" ]]; then
     pid=""
-    if [ -f "/tmp/serpantinumd.pid" ]; then
-        pid="$(cat "/tmp/serpantinumd.pid" 2>/dev/null)"
+    if [ -f "$DAEMON_PID_FILE" ]; then
+        pid="$(cat "$DAEMON_PID_FILE" 2>/dev/null)"
     fi
+    legacy_pid="$(legacy_daemon_pid)"
+    [ -n "$legacy_pid" ] && [ "$legacy_pid" != "$pid" ] && terminate_and_wait "$legacy_pid" 3
 
     pkill -TERM -f "focus_daemon.py" 2>/dev/null
     if [ -n "$MAIN_QML" ]; then
@@ -237,10 +276,10 @@ if [[ "$1" == "kill" ]]; then
 
     if [ -n "$pid" ] && is_alive "$pid"; then
         terminate_and_wait "$pid" 2
-    else
-        pkill -TERM -f "serpantinumd" 2>/dev/null
+    elif [ -z "$pid" ] && [ -z "$legacy_pid" ]; then
+        kill_other_daemons TERM
         sleep 0.2
-        pkill -KILL -f "serpantinumd" 2>/dev/null
+        kill_other_daemons KILL
     fi
 
     pkill -KILL -f "focus_daemon.py" 2>/dev/null
@@ -248,8 +287,7 @@ if [[ "$1" == "kill" ]]; then
         pkill -KILL -f "quickshell.*$MAIN_QML" 2>/dev/null
     fi
 
-    rm -f "/tmp/serpantinumd.pid" 2>/dev/null
-    rm -f "/tmp/serpantinumd.lock" 2>/dev/null
+    rm -f "$DAEMON_PID_FILE" 2>/dev/null
     echo "$(t "cli.daemon_stopped")"
     exit 0
 fi
@@ -288,7 +326,9 @@ if [[ "$1" == "launch" ]]; then
     if [ -n "$QML_FILE" ]; then
         ensure_daemon
         export SERPANTINUM_TARGET_FILE="$QML_FILE"
-        exec quickshell -p "$SERPANTINUM_DIR/quickshell/Runner.qml"
+        QS_LOG_RULES="quickshell.dbus.properties.warning=false;quickshell.service.sni.watcher.warning=false"
+        [ -n "${QT_LOGGING_RULES:-}" ] && QS_LOG_RULES="${QS_LOG_RULES};${QT_LOGGING_RULES}"
+        exec quickshell --log-rules "$QS_LOG_RULES" -p "$SERPANTINUM_DIR/quickshell/Runner.qml"
     else
         echo "$(t "cli.error_qml_not_found" NAME="${QML_NAME}" DIR="$SERPANTINUM_DIR/quickshell/")"
         exit 1
