@@ -382,9 +382,9 @@ Item {
     function applyMonitorPower(monName, enabled) {
         if (!monName) return;
         if (displayTabRoot.compositor === "niri") {
-            Quickshell.execDetached(["bash", "-c", enabled ? "niri msg output " + monName + " on" : "niri msg output " + monName + " off"]);
+            Quickshell.execDetached(["niri", "msg", "output", monName, enabled ? "on" : "off"]);
         } else if (displayTabRoot.compositor === "sway") {
-            Quickshell.execDetached(["bash", "-c", "swaymsg output " + monName + (enabled ? " enable" : " disable")]);
+            Quickshell.execDetached(["swaymsg", "output", monName, enabled ? "enable" : "disable"]);
         } else {
             let mon = displayTabRoot.monitorsList.find(m => m.name === monName);
             let modeStr = mon ? (mon.dimensions + "@" + mon.framerate) : "preferred";
@@ -398,11 +398,11 @@ Item {
                     ' scale = ' + scaleVal.toString() + ',' +
                     ' disabled = false' +
                     ' })';
-                Quickshell.execDetached(["bash", "-c", "hyprctl eval '" + luaCmd + "'"]);
+                Quickshell.execDetached(["hyprctl", "eval", luaCmd]);
             } else {
                 let luaCmd =
                     'hl.monitor({ output = "' + monName + '", disabled = true })';
-                Quickshell.execDetached(["bash", "-c", "hyprctl eval '" + luaCmd + "'"]);
+                Quickshell.execDetached(["hyprctl", "eval", luaCmd]);
             }
         }
     }
@@ -410,14 +410,14 @@ Item {
     function applyMonitorScale(monName, scaleVal) {
         if (!monName || !scaleVal) return;
         if (displayTabRoot.compositor === "niri") {
-            Quickshell.execDetached(["bash", "-c", "niri msg output " + monName + " scale " + scaleVal.toString()]);
+            Quickshell.execDetached(["niri", "msg", "output", monName, "scale", String(scaleVal)]);
         } else if (displayTabRoot.compositor === "sway") {
-            Quickshell.execDetached(["bash", "-c", "swaymsg output " + monName + " scale " + scaleVal.toString()]);
+            Quickshell.execDetached(["swaymsg", "output", monName, "scale", String(scaleVal)]);
         } else {
             let mon = displayTabRoot.monitorsList.find(m => m.name === monName);
             let modeStr = mon ? (mon.dimensions + "@" + mon.framerate) : "preferred";
             let luaCmd = 'hl.monitor({ output = "' + monName + '", mode = "' + modeStr + '", position = "auto", scale = ' + scaleVal.toString() + ' })';
-            Quickshell.execDetached(["bash", "-c", "hyprctl eval '" + luaCmd + "' || hyprctl keyword monitor " + monName + "," + modeStr + ",auto," + scaleVal.toString()]);
+            Quickshell.execDetached(["bash", "-c", "hyprctl eval \"$1\" || hyprctl keyword monitor \"$2\"", "_", luaCmd, monName + "," + modeStr + ",auto," + String(scaleVal)]);
         }
     }
 

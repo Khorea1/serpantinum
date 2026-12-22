@@ -4,6 +4,7 @@ import os
 import re
 import sys
 import time
+import traceback
 import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -84,7 +85,7 @@ def get_state(control_file=CONTROL_FILE):
     try:
         with open(control_file, "r", encoding="utf-8") as f:
             return f.read().strip()
-    except Exception:
+    except OSError:
         return "run"
 
 
@@ -122,7 +123,7 @@ def domain_matches(host, domain_list):
 def normalize_url(url):
     try:
         parsed = urllib.parse.urlsplit(url)
-    except Exception:
+    except ValueError:
         return url
     host = parsed.netloc.lower()
     if host.startswith("www."):
@@ -145,7 +146,7 @@ def parse_host(url):
     try:
         host = urllib.parse.urlsplit(url).netloc.lower()
         return host[4:] if host.startswith("www.") else host
-    except Exception:
+    except ValueError:
         return ""
 
 
@@ -556,4 +557,5 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         os._exit(1)
     except Exception:
+        traceback.print_exc()
         os._exit(1)

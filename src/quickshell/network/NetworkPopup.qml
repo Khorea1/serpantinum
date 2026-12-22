@@ -433,10 +433,6 @@ Item {
         return true;
     }
 
-    function shEsc(str) {
-        return "'" + String(str).replace(/'/g, "'\\''") + "'";
-    }
-
     readonly property string cacheDir: Caching.getCacheDir("network")
     readonly property string modeFilePath: cacheDir + "/mode"
 
@@ -985,14 +981,14 @@ Item {
                 }
 
                 if (window.activeMode === "eth") {
-                    nodes.push({ id: "ip", name: obj.ip || I18n.t("network.status.no_ip") || "No IP", icon: "󰩟", action: "", isInfoNode: true, isActionable: true, cmdStr: "printf '%s' " + window.shEsc(obj.ip || "") + " | wl-copy", parentIndex: cIndex });
+                    nodes.push({ id: "ip", name: obj.ip || I18n.t("network.status.no_ip") || "No IP", icon: "󰩟", action: "", isInfoNode: true, isActionable: true, cmdStr: "COPY:" + (obj.ip || ""), parentIndex: cIndex });
                     nodes.push({ id: "spd", name: obj.speed || I18n.t("network.status.unknown") || "Unknown", icon: "󰓅", action: "", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                     nodes.push({ id: "mac", name: obj.mac || I18n.t("network.status.unknown") || "Unknown", icon: "󰒋", action: "", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                 } else if (window.activeMode === "wifi") {
                     let sigValue = obj.signal !== undefined ? obj.signal + "%" : (I18n.t("network.status.calculating") || "Calculating...");
                     nodes.push({ id: "sig_" + i, name: sigValue, icon: obj.icon || "󰤨", action: "", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                     nodes.push({ id: "sec_" + i, name: obj.security || I18n.t("network.status.open") || "Open", icon: "󰦝", action: "", isInfoNode: true, isActionable: false, parentIndex: cIndex });
-                    if (obj.ip) nodes.push({ id: "ip_" + i, name: obj.ip, icon: "󰩟", action: "", isInfoNode: true, isActionable: true, cmdStr: "printf '%s' " + window.shEsc(obj.ip) + " | wl-copy", parentIndex: cIndex });
+                    if (obj.ip) nodes.push({ id: "ip_" + i, name: obj.ip, icon: "󰩟", action: "", isInfoNode: true, isActionable: true, cmdStr: "COPY:" + obj.ip, parentIndex: cIndex });
                     if (obj.freq) nodes.push({ id: "freq_" + i, name: obj.freq, icon: "󰖧", action: "", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                 } else if (obj.mac) {
                     nodes.push({ id: "bat_" + obj.mac, name: (obj.battery || "0") + "%", icon: "󰥉", action: "", isInfoNode: true, isActionable: false, parentIndex: cIndex });
@@ -2374,7 +2370,8 @@ Item {
                                 let itemName = myButtonText;
                                 if (itemName && itemName !== "No IP" && itemName !== "Unknown") {
                                     Sounds.playSfx("network/switch.wav");
-                                    Quickshell.execDetached(["bash", "-c", currentCmd]);
+                                    if (currentCmd.indexOf("COPY:") === 0)
+                                        Quickshell.execDetached(["bash", "-c", "printf '%s' \"$1\" | wl-copy", "_", currentCmd.substring(5)]);
                                 }
                             } else if (currentIsInfoNode && currentCmd) {
                                 if (currentCmd.indexOf("BT_FORGET_") === 0) {
@@ -2399,8 +2396,10 @@ Item {
                                         devToForget.forget();
                                         window.requestBtRebuild();
                                     });
-                                } else {
-                                    Quickshell.execDetached(["sh", "-c", currentCmd]);
+                                } else if (currentCmd.indexOf("COPY:") === 0) {
+                                    Quickshell.execDetached(["bash", "-c", "printf '%s' \"$1\" | wl-copy", "_", currentCmd.substring(5)]);
+                                } else if (currentCmd.indexOf("OPEN:") === 0) {
+                                    Quickshell.execDetached(["xdg-open", currentCmd.substring(5)]);
                                 }
                             } else {
                                 let sec = typeof security !== "undefined" && security ? security.trim().toLowerCase() : "";

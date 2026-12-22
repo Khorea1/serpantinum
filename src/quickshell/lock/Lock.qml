@@ -132,22 +132,12 @@ Scope {
         property var screenNames: []
 
         command: {
-            let ts = timeStamp;
-            let dir = Caching.getRunDir("screenshot");
-            let cmd = "dir=\"" + dir + "\"; mkdir -p \"$dir\"; ";
-            let mons = screenNames;
-            if (mons && mons.length > 0) {
-                for (let i = 0; i < mons.length; i++) {
-                    let m = mons[i];
-                    cmd += "grim -o \"" + m + "\" -l 0 \"$dir/lock_freeze_" + m + "_" + ts + ".png\" & ";
-                }
-                cmd += "wait; ";
-                let firstMon = mons[0];
-                cmd += "ln -sf \"$dir/lock_freeze_" + firstMon + "_" + ts + ".png\" \"$dir/lock_freeze_default_" + ts + ".png\" 2>/dev/null || cp -f \"$dir/lock_freeze_" + firstMon + "_" + ts + ".png\" \"$dir/lock_freeze_default_" + ts + ".png\" 2>/dev/null || true;";
-            } else {
-                cmd += "grim -l 0 \"$dir/lock_freeze_default_" + ts + ".png\" || exit 1;";
-            }
-            return ["bash", "-c", cmd];
+            let cmd = "dir=$1; ts=$2; shift 2; mkdir -p \"$dir\"; " +
+                "if [ \"$#\" -gt 0 ]; then first=$1; " +
+                "for m in \"$@\"; do grim -o \"$m\" -l 0 \"$dir/lock_freeze_${m}_${ts}.png\" & done; wait; " +
+                "ln -sf \"$dir/lock_freeze_${first}_${ts}.png\" \"$dir/lock_freeze_default_${ts}.png\" 2>/dev/null || cp -f \"$dir/lock_freeze_${first}_${ts}.png\" \"$dir/lock_freeze_default_${ts}.png\" 2>/dev/null || true; " +
+                "else grim -l 0 \"$dir/lock_freeze_default_${ts}.png\" || exit 1; fi";
+            return ["bash", "-c", cmd, "_", Caching.getRunDir("screenshot"), String(timeStamp)].concat(screenNames || []);
         }
 
         onExited: (exitCode) => {
@@ -744,8 +734,8 @@ Scope {
                     property real diskUsagePercent: rawDisk
                     Behavior on diskUsagePercent { enabled: screenRoot.wingsReveal > 0.98; NumberAnimation { duration: 800; easing.type: Easing.OutQuint } }
 
-                    property string diskUsedText: SysData.diskGb > 0 ? (SysData.diskGb.toFixed(1) + "G") : "..."
-                    property string diskTotalText: SysData.diskTotalGb > 0 ? (SysData.diskTotalGb.toFixed(1) + "G") : ""
+                    property string diskUsedText: SysData.diskGb > 0 ? SysData.formatGb(SysData.diskGb) : "..."
+                    property string diskTotalText: SysData.diskTotalGb > 0 ? SysData.formatGb(SysData.diskTotalGb) : ""
 
                     Timer {
                         id: introStartDelayTimer

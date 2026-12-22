@@ -126,7 +126,7 @@ Item {
         interval: 500
         onTriggered: {
             let jsonStr = JSON.stringify(root.colorPalettes);
-            Quickshell.exec(["sh", "-c", "echo '" + jsonStr + "' > " + palettesFile.path]);
+            Quickshell.exec(["sh", "-c", "printf '%s' \"$1\" > \"$2\"", "_", jsonStr, palettesFile.path]);
         }
     }
 
@@ -576,7 +576,7 @@ Item {
                 onClicked: {
                     var tempPath = Caching.getRunDir("quickactions") + "/drawing_clip.png";
                     drawCanvas.save(tempPath);
-                    Quickshell.execDetached(["sh", "-c", "wl-copy < " + tempPath]);
+                    Quickshell.execDetached(["sh", "-c", "wl-copy < \"$1\"", "_", tempPath]);
                 }
             }
         }

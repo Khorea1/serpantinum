@@ -465,10 +465,8 @@ Item {
         themeObj.isCustom = true;
         themeObj.category = "user";
         let jsonStr = JSON.stringify(themeObj, null, 2);
-        let escapeBash = function(str) { return String(str).replace(/(["\\$`])/g, '\\$1'); };
         let filePath = userPath + "/" + sanitizeName + ".json";
-        let cmd = "mkdir -p \"" + escapeBash(userPath) + "\" && echo \"" + escapeBash(jsonStr) + "\" > \"" + escapeBash(filePath) + "\"";
-        Quickshell.execDetached(["bash", "-c", cmd]);
+        Quickshell.execDetached(["bash", "-c", "mkdir -p \"$1\" && printf '%s' \"$2\" > \"$3\"", "_", userPath, jsonStr, filePath]);
 
         let arr = themeTabRoot.userPresets.filter(t => t.name !== themeObj.name);
         arr.push(themeObj);
@@ -479,9 +477,7 @@ Item {
         let userPath = Caching.stateDir ? (Caching.stateDir + "/themes") : (Caching.home + "/.local/state/serpantinum/themes");
         let sanitizeName = themeName.replace(/[^a-zA-Z0-9_\- ]/g, "").trim();
         let filePath = userPath + "/" + sanitizeName + ".json";
-        let escapeBash = function(str) { return String(str).replace(/(["\\$`])/g, '\\$1'); };
-        let cmd = "rm -f \"" + escapeBash(filePath) + "\"";
-        Quickshell.execDetached(["bash", "-c", cmd]);
+        Quickshell.execDetached(["rm", "-f", "--", filePath]);
 
         themeTabRoot.userPresets = themeTabRoot.userPresets.filter(t => t.name !== themeName);
     }
@@ -844,8 +840,7 @@ Item {
 
                         let mainQmlPath = Caching.mainQml;
                         if (mainQmlPath !== "") {
-                            let escapeBash = function(str) { return String(str).replace(/(["\\$`])/g, '\\$1'); }
-                            Quickshell.execDetached(["bash", "-c", "quickshell -p \"" + escapeBash(mainQmlPath) + "\" ipc call fonts rescan"]);
+                            Quickshell.execDetached(["quickshell", "-p", mainQmlPath, "ipc", "call", "fonts", "rescan"]);
                         }
 
                         themeTabRoot.currentFontFamily = fName;
@@ -871,12 +866,8 @@ Item {
         }
 
         let userFontsPath = Caching.stateDir ? (Caching.stateDir + "/fonts") : (Caching.home + "/.local/state/serpantinum/fonts");
-        let escapeBash = function(str) { return String(str).replace(/(["\\$`])/g, '\\$1'); };
-
         let script = 
-            "D=\"" + escapeBash(userFontsPath) + "\"; " +
-            "B=\"" + escapeBash(fileName) + "\"; " +
-            "S=\"" + escapeBash(filePath) + "\"; " +
+            "D=$1; B=$2; S=$3; " +
             "mkdir -p \"$D\"; " +
             "if [ ! -f \"$D/$B\" ]; then cp \"$S\" \"$D/$B\"; fi; " +
             "F=\"$D/$B\"; " +
@@ -889,7 +880,7 @@ Item {
                 "echo \"$FAM|$F\"; " +
             "fi;";
 
-        fontInstallProcess.command = ["bash", "-c", script];
+        fontInstallProcess.command = ["bash", "-c", script, "_", userFontsPath, fileName, filePath];
         fontInstallProcess.running = true;
     }
 
@@ -1232,8 +1223,7 @@ Item {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             if (themeTabRoot.currentWallpaperPath && themeTabRoot.currentWallpaperPath !== "") {
-                                let escapeBash = function(str) { return String(str).replace(/(["\\$`])/g, '\\$1'); };
-                                Quickshell.execDetached(["bash", "-c", "xdg-open \"$(dirname \"" + escapeBash(themeTabRoot.currentWallpaperPath) + "\")\""]);
+                                Quickshell.execDetached(["bash", "-c", "xdg-open \"$(dirname \"$1\")\"", "_", themeTabRoot.currentWallpaperPath]);
                             }
                         }
 
@@ -1292,8 +1282,7 @@ Item {
                     textColor: isHoveredOrHighlighted ? ThemeBackend.text : ThemeBackend.overlay2
                     onClicked: {
                         if (themeTabRoot.currentWallpaperDir && themeTabRoot.currentWallpaperDir !== "") {
-                            let escapeBash = function(str) { return String(str).replace(/(["\\$`])/g, '\\$1'); };
-                            Quickshell.execDetached(["bash", "-c", "mkdir -p \"" + escapeBash(themeTabRoot.currentWallpaperDir) + "\" && xdg-open \"" + escapeBash(themeTabRoot.currentWallpaperDir) + "\""]);
+                            Quickshell.execDetached(["bash", "-c", "mkdir -p \"$1\" && xdg-open \"$1\"", "_", themeTabRoot.currentWallpaperDir]);
                         }
                     }
                 }
@@ -1488,8 +1477,7 @@ Item {
                     textColor: isHoveredOrHighlighted ? ThemeBackend.text : ThemeBackend.overlay2
                     onClicked: {
                         let userFontsPath = Caching.stateDir ? (Caching.stateDir + "/fonts") : (Caching.home + "/.local/state/serpantinum/fonts");
-                        let escapeBash = function(str) { return String(str).replace(/(["\\$`])/g, '\\$1'); };
-                        Quickshell.execDetached(["bash", "-c", "mkdir -p \"" + escapeBash(userFontsPath) + "\" && xdg-open \"" + escapeBash(userFontsPath) + "\""]);
+                        Quickshell.execDetached(["bash", "-c", "mkdir -p \"$1\" && xdg-open \"$1\"", "_", userFontsPath]);
                     }
                 }
 

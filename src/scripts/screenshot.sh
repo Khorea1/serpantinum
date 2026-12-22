@@ -210,6 +210,7 @@ if [[ "$SELECTOR" == true && ( "$SELECT_MODE" == video || ( "$SELECT_MODE" == de
         
         if [ -f "$FINAL_FILE" ]; then
             (
+                find "$QS_RUN_SCREENSHOT" -maxdepth 1 -name 'thumb_*.png' -mmin +10 -delete 2>/dev/null
                 VIDEO_THUMB="$QS_RUN_SCREENSHOT/thumb_$$.png"
                 if command -v ffmpeg &> /dev/null; then
                     ffmpeg -ss 00:00:00.500 -i "$FINAL_FILE" -vframes 1 "$VIDEO_THUMB" -y &>/dev/null
@@ -221,15 +222,10 @@ if [[ "$SELECTOR" == true && ( "$SELECT_MODE" == video || ( "$SELECT_MODE" == de
                 notif_action="$(t "screenshot.notifications.open_folder")"
                 notif_title="$(t "screenshot.notifications.recording_saved_title")"
                 notif_body="$(t "screenshot.notifications.recording_saved_body" "file=$(basename "$FINAL_FILE")" "folder=$RECORD_DIR")"
-                ACTION=$(notify-send -a "$notif_app" -i "$NOTIF_ICON" -h "string:image-path:$NOTIF_ICON" -A "default=$notif_action" "$notif_title" "$notif_body")
-                rm -f "$VIDEO_THUMB"
-                if [ "$ACTION" = "default" ]; then
-                    if command -v nautilus &> /dev/null; then
-                        nautilus "$RECORD_DIR"
-                    else
-                        xdg-open "$RECORD_DIR"
-                    fi
-                fi
+                # The shell opens the folder from the open-folder: action id,
+                # so this sender must not wait for a click that may never come
+                # (notify-send -A implies --wait; bound it).
+                timeout 20 notify-send -a "$notif_app" -i "$NOTIF_ICON" -h "string:image-path:$NOTIF_ICON" -A "open-folder:$(jq -rn --arg p "$RECORD_DIR" '$p | @uri')=$notif_action" "$notif_title" "$notif_body" >/dev/null
             ) &
         else
             notif_app="$(t "screenshot.notifications.recorder_app_name")"
@@ -398,9 +394,18 @@ EOF
     exit 0
 fi
 
+unique_path() {
+    local base="${1%.*}" ext="${1##*.}" candidate="$1" n=1
+    while [ -e "$candidate" ]; do
+        candidate="$base-$n.$ext"
+        n=$((n + 1))
+    done
+    printf '%s' "$candidate"
+}
+
 time=$(date +'%Y-%m-%d-%H%M%S-%N')
-FILENAME="$SAVE_DIR/Screenshot_$time.png"
-VID_FILENAME="$RECORD_DIR/Recording_$time.mp4"
+FILENAME="$(unique_path "$SAVE_DIR/Screenshot_$time.png")"
+VID_FILENAME="$(unique_path "$RECORD_DIR/Recording_$time.mp4")"
 
 if [[ "$FULL_MODE" == true || "$WINDOW_MODE" == true || -n "$GEOMETRY" || -n "$FROZEN" ]]; then
     if [ "$RECORD_MODE" = true ]; then
@@ -525,14 +530,7 @@ if [[ "$FULL_MODE" == true || "$WINDOW_MODE" == true || -n "$GEOMETRY" || -n "$F
         notif_action="$(t "screenshot.notifications.open_folder")"
         notif_title="$(t "screenshot.notifications.screenshot_saved_title")"
         notif_body="$(t "screenshot.notifications.screenshot_saved_body" "file=$(basename "$FILENAME")" "folder=$SAVE_DIR")"
-        ACTION=$(notify-send -a "$notif_app" -i "$FILENAME" -h "string:image-path:$FILENAME" -A "default=$notif_action" "$notif_title" "$notif_body")
-        if [ "$ACTION" = "default" ]; then
-            if command -v nautilus &>/dev/null; then
-                nautilus "$SAVE_DIR"
-            else
-                xdg-open "$SAVE_DIR"
-            fi
-        fi
+        timeout 20 notify-send -a "$notif_app" -i "$FILENAME" -h "string:image-path:$FILENAME" -A "open-folder:$(jq -rn --arg p "$SAVE_DIR" '$p | @uri')=$notif_action" "$notif_title" "$notif_body" >/dev/null
     ) &
     exit 0
 fi

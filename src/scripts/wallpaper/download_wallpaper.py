@@ -50,7 +50,7 @@ def resolve_from_cache(cache_dir, filename):
             for item in data.get("items", []):
                 if item.get("fileName") == filename:
                     return item.get("fullUrl", ""), item.get("referer", "")
-        except Exception:
+        except (OSError, ValueError, AttributeError):
             pass
     map_path = os.path.join(cache_dir, "search_map.txt")
     if os.path.isfile(map_path):
@@ -60,7 +60,7 @@ def resolve_from_cache(cache_dir, filename):
                     parts = line.rstrip("\r\n").split("|")
                     if len(parts) >= 2 and parts[0] == filename:
                         return parts[1], parts[2] if len(parts) >= 3 else ""
-        except Exception:
+        except OSError:
             pass
     return "", ""
 

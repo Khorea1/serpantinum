@@ -1446,7 +1446,7 @@ PanelWindow {
                         accentColor: ThemeBackend.surface0
                         textColor: ThemeBackend.text
                         onClicked: {
-                            Quickshell.execDetached(["bash", "-c", `echo -n '${model.qText.replace(/'/g, "'\\''")}' | wl-copy`]);
+                            Quickshell.execDetached(["bash", "-c", "printf '%s' \"$1\" | wl-copy", "_", model.qText]);
                             root.showQrPopup = false;
                         }
                     }
