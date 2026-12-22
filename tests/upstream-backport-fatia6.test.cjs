@@ -8,6 +8,11 @@ const { spawn, spawnSync } = require("node:child_process");
 const root = path.join(__dirname, "..");
 const read = name => fs.readFileSync(path.join(root, name), "utf8");
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const waitFor = async (fn, timeout = 6000) => {
+    const start = Date.now();
+    while (!fn() && Date.now() - start < timeout) await sleep(100);
+    return fn();
+};
 
 test("daemon lock file is never unlinked", () => {
     for (const name of ["bin/serpantinumd", "bin/serpantinum",
@@ -38,9 +43,9 @@ test("daemon lifecycle: runtime lock, single instance, restart after stop", asyn
     let child = null;
     try {
         child = spawn("bash", [daemon, "start"], { env, stdio: "ignore" });
-        await sleep(1200);
+        assert.ok(await waitFor(() => fs.existsSync(path.join(runDir, "serpantinumd.pid"))),
+            "pid in runtime dir");
         assert.ok(fs.existsSync(path.join(runDir, "serpantinumd.lock")), "lock in runtime dir");
-        assert.ok(fs.existsSync(path.join(runDir, "serpantinumd.pid")), "pid in runtime dir");
         assert.equal(spawnSync("bash", [daemon, "status"], { env, encoding: "utf8" }).status, 0);
         assert.equal(spawnSync("bash", [daemon, "start"], { env, encoding: "utf8" }).status, 1,
             "second start must refuse");
@@ -51,7 +56,9 @@ test("daemon lifecycle: runtime lock, single instance, restart after stop", asyn
         assert.ok(!fs.existsSync(path.join(runDir, "serpantinumd.pid")), "pid removed on stop");
         assert.equal(spawnSync("bash", [daemon, "status"], { env, encoding: "utf8" }).status, 1);
         child = spawn("bash", [daemon, "start"], { env, stdio: "ignore" });
-        await sleep(1200);
+        assert.ok(await waitFor(() =>
+            spawnSync("bash", [daemon, "status"], { env, encoding: "utf8" }).status === 0),
+            "restarted daemon reports running");
         assert.equal(spawnSync("bash", [daemon, "status"], { env, encoding: "utf8" }).status, 0,
             "restart after stop works with the surviving lock file");
         spawnSync("bash", [daemon, "stop"], { env, encoding: "utf8" });

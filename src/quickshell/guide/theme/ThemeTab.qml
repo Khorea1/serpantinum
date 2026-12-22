@@ -36,7 +36,7 @@ Item {
     property string currentPreset: themeSettings.activePreset !== undefined ? themeSettings.activePreset : "Matugen"
     property bool useMatugen: themeSettings.matugen !== undefined ? themeSettings.matugen : true
 
-    property string currentWallpaperDir: Config.getSetting("wallpaperDir", "") || Config.getSetting("wallpaper_dir", "") || Quickshell.env("WALLPAPER_DIR") || (Quickshell.env("HOME") + "/Pictures/Wallpapers")
+    property string currentWallpaperDir: Config.getSetting("wallpaperDir", "") || Config.getSetting("wallpaper_dir", "") || Quickshell.env("WALLPAPER_DIR") || (Caching.xdgPicturesDir + "/Wallpapers")
     property var availableWallpaperDirs: []
 
     property var curatedFonts: ThemeBackend.bundledNames
@@ -216,6 +216,7 @@ Item {
                 "main_qml = sys.argv[1]\n" +
                 "screen = sys.argv[2]\n" +
                 "cur_dir = sys.argv[3]\n" +
+                "pics = sys.argv[4] if len(sys.argv) > 4 and sys.argv[4] else os.path.join(home, 'Pictures')\n" +
                 "if not main_qml or not screen:\n" +
                 "    print('')\n" +
                 "    sys.exit(0)\n" +
@@ -239,8 +240,10 @@ Item {
                 "if cur_dir and os.path.isdir(cur_dir):\n" +
                 "    candidates.append(cur_dir)\n" +
                 "candidates.extend([\n" +
+                "    os.path.join(pics, 'Wallpapers'),\n" +
                 "    os.path.join(home, 'Pictures', 'Wallpapers'),\n" +
                 "    os.path.join(home, 'Wallpapers'),\n" +
+                "    pics,\n" +
                 "    os.path.join(home, 'Pictures'),\n" +
                 "    os.path.join(home, 'Videos'),\n" +
                 "    os.path.join(home, 'Videos', 'Wallpapers'),\n" +
@@ -256,7 +259,7 @@ Item {
                 "        found = target\n" +
                 "        break\n" +
                 "if not found:\n" +
-                "    for root_dir in [os.path.join(home, 'Pictures'), os.path.join(home, 'Wallpapers'), '/usr/share/backgrounds']:\n" +
+                "    for root_dir in dict.fromkeys([pics, os.path.join(home, 'Pictures'), os.path.join(home, 'Wallpapers'), '/usr/share/backgrounds']):\n" +
                 "        if os.path.isdir(root_dir):\n" +
                 "            for root, dirs, files in os.walk(root_dir):\n" +
                 "                if base_name in files:\n" +
@@ -267,7 +270,7 @@ Item {
                 "if not found:\n" +
                 "    found = os.path.join(cur_dir, val) if cur_dir else val\n" +
                 "print(found)\n";
-            return ["python3", "-c", pyScript, mainQmlPath, screenName, curDir];
+            return ["python3", "-c", pyScript, mainQmlPath, screenName, curDir, Caching.xdgPicturesDir];
         }
         stdout: StdioCollector {
             onStreamFinished: {
@@ -286,7 +289,7 @@ Item {
         command: [
             "bash", "-c",
             "python3 -c '\n" +
-            "import os\n" +
+            "import os, sys\n" +
             "home = os.path.expanduser(\"~\")\n" +
             "exts = {\".jpg\", \".jpeg\", \".png\", \".webp\", \".bmp\", \".mp4\", \".mkv\", \".mov\", \".webm\"}\n" +
             "dirs = set()\n" +
@@ -299,8 +302,8 @@ Item {
             "    os.path.join(home, \".local/share/wallpapers\"),\n" +
             "    \"/usr/share/backgrounds\",\n" +
             "    \"/usr/share/wallpapers\"\n" +
-            "]\n" +
-            "for c in candidates:\n" +
+            "] + [d for d in sys.argv[1:] if d] + [os.path.join(d, \"Wallpapers\") for d in sys.argv[1:] if d]\n" +
+            "for c in dict.fromkeys(candidates):\n" +
             "    if not os.path.isdir(c):\n" +
             "        continue\n" +
             "    dirs.add(c)\n" +
@@ -314,7 +317,8 @@ Item {
             "            dirs.add(root)\n" +
             "sorted_dirs = sorted(list(dirs), key=lambda x: (x.count(os.sep), x.lower()))\n" +
             "print(\"\\n\".join(sorted_dirs))\n" +
-            "'"
+            "' \"$@\"",
+            "_", Caching.xdgPicturesDir, Caching.xdgVideosDir
         ]
         stdout: StdioCollector {
             onStreamFinished: {
