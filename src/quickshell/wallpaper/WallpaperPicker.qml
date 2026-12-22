@@ -2371,7 +2371,7 @@ Item {
 
     Component.onCompleted: {
         window.refreshPickerStyle();
-        Quickshell.execDetached(["bash", "-c", "mkdir -p '" + decodeURIComponent(window.searchDir.replace("file://", "")) + "'"]);
+        Quickshell.execDetached(["mkdir", "-p", "--", decodeURIComponent(window.searchDir.replace("file://", ""))]);
 
         searchStateReader.running = true;
         indexDiskReader.running = true;

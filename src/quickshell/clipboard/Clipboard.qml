@@ -389,9 +389,9 @@ PanelWindow {
     function copyClip(id, isPinned) {
         if (typeof Sounds !== "undefined") Sounds.playSfx("system/quick_click.wav");
         if (isPinned) {
-            Quickshell.execDetached(["bash", "-c", "cliphist decode " + id + " | wl-copy && (sleep 0.15; NEW_ID=$(cliphist list | head -n 1 | awk '{print $1}'); python3 " + Caching.qsDir + "/clipboard/clip_fetcher.py pin $NEW_ID " + Caching.getCacheDir("clipboard") + ") &"]);
+            Quickshell.execDetached(["bash", "-c", "cliphist decode \"$1\" | wl-copy && (sleep 0.15; NEW_ID=$(cliphist list | head -n 1 | awk '{print $1}'); python3 \"$2/clipboard/clip_fetcher.py\" pin \"$NEW_ID\" \"$3\") &", "_", String(id), Caching.qsDir, Caching.getCacheDir("clipboard")]);
         } else {
-            Quickshell.execDetached(["bash", "-c", "cliphist decode " + id + " | wl-copy"]);
+            Quickshell.execDetached(["bash", "-c", "cliphist decode \"$1\" | wl-copy", "_", String(id)]);
         }
         closeClipboard();
     }

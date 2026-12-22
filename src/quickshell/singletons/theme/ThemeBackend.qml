@@ -110,20 +110,19 @@ Item {
         property bool forceRescan: false
 
         command: {
-            let local = "";
             let user = Caching.stateDir ? (Caching.stateDir + "/fonts") : (Caching.home + "/.local/state/serpantinum/fonts");
             let cacheFile = Caching.stateDir ? (Caching.stateDir + "/fonts_cache.txt") : (Caching.home + "/.local/state/serpantinum/fonts_cache.txt");
             let force = forceRescan ? "true" : "false";
 
-            let cmd = "CACHE=\"" + cacheFile + "\"; STALE=false; ";
+            let cmd = "CACHE=$1; STALE=false; ";
             cmd += "if [ -f \"$CACHE\" ]; then ";
             cmd += "[ -s \"$CACHE\" ] || STALE=true; ";
             cmd += "while IFS= read -r l; do [ -e \"${l#*|}\" ] || { STALE=true; break; }; done < \"$CACHE\"; ";
             cmd += "fi; ";
-            cmd += "if [ \"" + force + "\" = \"true\" ] || [ ! -f \"$CACHE\" ] || [ \"$STALE\" = \"true\" ]; then ";
+            cmd += "if [ \"$3\" = \"true\" ] || [ ! -f \"$CACHE\" ] || [ \"$STALE\" = \"true\" ]; then ";
             cmd += "mkdir -p \"$(dirname \"$CACHE\")\"; ";
             cmd += "{ ";
-            cmd += "find \"" + user + "\" -type f \\( -iname \"*.ttf\" -o -iname \"*.otf\" -o -iname \"*.ttc\" \\) 2>/dev/null; ";
+            cmd += "find \"$2\" -type f \\( -iname \"*.ttf\" -o -iname \"*.otf\" -o -iname \"*.ttc\" \\) 2>/dev/null; ";
             cmd += "fc-list : file 2>/dev/null | cut -d: -f1; ";
             cmd += "} | sort -u | while read -r f; do ";
             cmd += "[ -f \"$f\" ] || continue; ";
@@ -135,7 +134,7 @@ Item {
             cmd += "fi; ";
             cmd += "cat \"$CACHE\" || true";
 
-            return ["bash", "-c", cmd];
+            return ["bash", "-c", cmd, "_", cacheFile, user, force];
         }
         running: true
         stdout: StdioCollector {

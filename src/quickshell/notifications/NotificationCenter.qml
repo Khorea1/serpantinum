@@ -997,8 +997,8 @@ Item {
                                                     }
                                                 }
                                                 if (!mainAction) mainAction = n.actions[0];
-                                                if (mainAction && typeof mainAction.invoke === "function") {
-                                                    mainAction.invoke();
+                                                if (mainAction) {
+                                                    NotificationManager.invokeAction(n, mainAction.identifier);
                                                 }
                                             } else {
                                                 // Fallback: launch the app via desktopEntry

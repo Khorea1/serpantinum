@@ -33,7 +33,19 @@ Notification {
 
     onCardClicked: {
         let p = getImagePath();
-        if (p !== "" && (p.startsWith("/") || p.startsWith("file://"))) {
+        var live = delegateWrapper ? delegateWrapper.realNotif : null;
+        var folderAction = null;
+        if (live && live.actions) {
+            for (var a = 0; a < live.actions.length; a++) {
+                if (String(live.actions[a].identifier).startsWith("open-folder:")) {
+                    folderAction = live.actions[a];
+                    break;
+                }
+            }
+        }
+        if (folderAction) {
+            NotificationManager.invokeAction(live, folderAction.identifier);
+        } else if (p !== "" && (p.startsWith("/") || p.startsWith("file://"))) {
             let filePath = p.startsWith("file://") ? p.replace("file://", "") : p;
             let folderPath = filePath.substring(0, filePath.lastIndexOf('/'));
             Quickshell.execDetached(["xdg-open", folderPath]);

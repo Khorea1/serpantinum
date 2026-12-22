@@ -680,12 +680,27 @@ Item {
 
     // ─── Notification actions ─────────────────────────────────────────
     function invokeNotificationAction(uid, actionId) {
-        const n = liveNotifs[uid];
-        if (!n || !n.actions) return;
-        for (const action of n.actions) {
-            if (action.identifier === actionId) {
-                action.invoke();
-                return;
+        invokeAction(liveNotifs[uid], actionId);
+    }
+
+    // Screenshot/recording toasts carry an open-folder:<uri> action so the
+    // shell opens the folder itself; the sender (notify-send -A) no longer
+    // has to stay alive waiting for a click that may never come.
+    function invokeAction(n, identifier) {
+        const id = String(identifier || "");
+        if (n && n.actions) {
+            for (const action of n.actions) {
+                if (action.identifier === id) {
+                    action.invoke();
+                    break;
+                }
+            }
+        }
+        if (id.startsWith("open-folder:")) {
+            let dir = "";
+            try { dir = decodeURIComponent(id.substring(12)); } catch (e) {}
+            if (dir.startsWith("/") && !dir.includes("\n")) {
+                Quickshell.execDetached(["xdg-open", dir]);
             }
         }
     }

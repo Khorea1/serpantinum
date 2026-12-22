@@ -12,6 +12,16 @@ function decode(line) {
     return { cpu, ramPercent, ramGb, temp, netRx, netTx, diskPercent, diskGb, diskTotalGb };
 }
 
+function formatGb(gb) {
+    const units = "GTPEZY";
+    let value = Number(gb), i = 0;
+    while (value >= 1023.95 && i < units.length - 1) {
+        value /= 1024;
+        i++;
+    }
+    return value.toFixed(1) + units[i];
+}
+
 function formatBytes(bytes) {
     if (!Number.isFinite(bytes) || bytes < 1) return "0 B/s";
     const k = 1024, sizes = ["B/s", "KB/s", "MB/s", "GB/s"];

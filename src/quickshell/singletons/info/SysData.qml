@@ -32,6 +32,7 @@ Item {
     }
 
     function formatBytes(bytes) { return Model.formatBytes(bytes); }
+    function formatGb(gb) { return Model.formatGb(gb); }
 
     function applyUsage(line) {
         const sample = Model.decode(line);

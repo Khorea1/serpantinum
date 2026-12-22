@@ -93,7 +93,7 @@ Item {
         id: manualProcess
         property string lat: ""
         property string lon: ""
-        command: ["bash", "-c", Caching.serpantinumDir + "/scripts/location_manual.sh '" + lat + "' '" + lon + "'"]
+        command: [Caching.serpantinumDir + "/scripts/location_manual.sh", lat, lon]
         onExited: {
             root.isDetecting = false;
         }

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import sys, json, time, os
+import traceback
 import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -14,7 +15,7 @@ def get_state():
     try:
         with open(CONTROL_FILE, "r") as f:
             return f.read().strip()
-    except Exception:
+    except OSError:
         return "run"
 
 def main():
@@ -66,7 +67,7 @@ def main():
                 break
             except BrokenPipeError:
                 os._exit(0)
-            except Exception:
+            except (OSError, ValueError, safe_fetch.FetchError):
                 time.sleep(2)
 
         if data is None:
@@ -94,4 +95,5 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         os._exit(1)
     except Exception:
+        traceback.print_exc()
         os._exit(1)
