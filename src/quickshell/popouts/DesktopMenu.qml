@@ -276,9 +276,9 @@ PanelWindow {
         DesktopMenuController.menuOriginY = normY;
         DesktopMenuController.isMenuShuffle = true;
 
+        let picsDir = (typeof Caching !== "undefined" && Caching.xdgPicturesDir) ? Caching.xdgPicturesDir : ((Quickshell.env("HOME") || "") + "/Pictures");
         let cmd =
-            "STATE_FILE='" + stateFile + "'; " +
-            "CUSTOM_DIR='" + customDir + "'; " +
+            "STATE_FILE=$1; CUSTOM_DIR=$2; PICS=$3; " +
             "DIR=''; " +
             "if [ -n \"$CUSTOM_DIR\" ] && [ -d \"$CUSTOM_DIR\" ]; then " +
             "    DIR=\"$CUSTOM_DIR\"; " +
@@ -290,7 +290,7 @@ PanelWindow {
             "    fi; " +
             "fi; " +
             "if [ -z \"$DIR\" ] || [ ! -d \"$DIR\" ]; then " +
-            "    for d in \"$HOME/Pictures/Wallpapers\" \"$HOME/Pictures/wallpapers\" \"$HOME/Wallpapers\" \"$HOME/Pictures\" \"$HOME/.config/serpantinum/wallpapers\" \"/usr/share/backgrounds\"; do " +
+            "    for d in \"$PICS/Wallpapers\" \"$PICS/wallpapers\" \"$HOME/Pictures/Wallpapers\" \"$HOME/Wallpapers\" \"$PICS\" \"$HOME/Pictures\" \"$HOME/.config/serpantinum/wallpapers\" \"/usr/share/backgrounds\"; do " +
             "        if [ -d \"$d\" ]; then DIR=\"$d\"; break; fi; " +
             "    done; " +
             "fi; " +
@@ -299,7 +299,7 @@ PanelWindow {
             "fi";
 
         shuffleProcess.targetScreenName = scrName;
-        shuffleProcess.command = ["bash", "-c", cmd];
+        shuffleProcess.command = ["bash", "-c", cmd, "shuffle-wallpaper", stateFile, customDir, picsDir];
         shuffleProcess.running = false;
         shuffleProcess.running = true;
     }

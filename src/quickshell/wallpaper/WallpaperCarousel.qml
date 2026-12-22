@@ -11,7 +11,7 @@ Item {
     readonly property bool enabledByConfig: Config.dataReady && Config.getSetting("wallpaperCarousel.enabled", false) === true
     readonly property int intervalSeconds: Policy.interval(Config.getSetting("wallpaperCarousel.interval", 1800))
     readonly property bool includeVideos: Config.getSetting("wallpaperCarousel.includeVideos", false) === true
-    readonly property string directory: Config.getSetting("wallpaperDir", "") || Config.getSetting("wallpaper_dir", "") || Quickshell.env("WALLPAPER_DIR") || (Quickshell.env("HOME") + "/Pictures/Wallpapers")
+    readonly property string directory: Config.getSetting("wallpaperDir", "") || Config.getSetting("wallpaper_dir", "") || Quickshell.env("WALLPAPER_DIR") || (Caching.xdgPicturesDir + "/Wallpapers")
     property var states: Object.create(null)
     property var snapshot: []
     property int generation: 0
