@@ -4,8 +4,18 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LOCK_SCRIPT="$(cd "$SCRIPT_DIR/.." && pwd)/lock.sh"
 
 if [ -f "$LOCK_SCRIPT" ]; then
-    bash "$LOCK_SCRIPT" &
-    sleep 0.5
+    LOCK_MARKER="${QS_RUN_LOCK:-${QS_RUN_DIR:-${XDG_RUNTIME_DIR:-/tmp}/serpantinum}/lock}/locked"
+    if [ ! -f "$LOCK_MARKER" ]; then
+        bash "$LOCK_SCRIPT" &
+        for _ in {1..30}; do
+            [ -f "$LOCK_MARKER" ] && break
+            sleep 0.1
+        done
+        if [ ! -f "$LOCK_MARKER" ]; then
+            echo "suspend: lock screen did not appear; refusing to suspend unlocked" >&2
+            exit 1
+        fi
+    fi
 fi
 
 if command -v systemctl &>/dev/null && [ -d /run/systemd/system ]; then

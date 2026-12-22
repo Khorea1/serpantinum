@@ -933,6 +933,11 @@ FocusScope {
                 onSelectionEndChanged: root.updateScroll()
 
                 Keys.onPressed: function(event) {
+                    // Only Backspace auto-repeats (see lock/Lock.qml).
+                    if (event.isAutoRepeat && event.key !== Qt.Key_Backspace) {
+                        event.accepted = true;
+                        return;
+                    }
                     if (event.matches(StandardKey.Copy) || (event.modifiers & Qt.ControlModifier && event.key === Qt.Key_C)) {
                         event.accepted = true;
                     }
