@@ -2,8 +2,8 @@ archmap: 2
 doc: unit
 id: desktop-shell
 verified:
-  revision: "6fe133dd"
-  verified_on: "2026-12-21"
+  revision: "ed270856"
+  verified_on: "2026-12-22"
 type: app
 paths: ["src/quickshell/", "src/scripts/", "src/assets/", "bin/"]
 entrypoints: ["bin/serpantinumd", "src/quickshell/Shell.qml"]
@@ -27,7 +27,7 @@ components:
     type: adapter
     paths: ["src/scripts/"]
 relations:
-  - {from: .launcher, to: .ui, kind: calls, via: "quickshell process", evidence: ["bin/serpantinumd:296"], confidence: confirmed}
+  - {from: .launcher, to: .ui, kind: calls, via: "quickshell process", evidence: ["bin/serpantinumd:351"], confidence: confirmed}
   - {from: .ui, to: .host-scripts, kind: calls, via: "Quickshell process execution", confidence: inferred}
   - {from: .ui, to: wayland-compositor, kind: calls, via: "Wayland and Quickshell APIs", evidence: ["src/quickshell/Main.qml:6"], confidence: confirmed}
   - {from: .host-scripts, to: system-services, kind: calls, via: "host commands and APIs", confidence: inferred}
