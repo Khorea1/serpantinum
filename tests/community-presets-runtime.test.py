@@ -293,6 +293,26 @@ def exercise_handler(root):
         'default serpantinum-url.desktop application/x-serpantinum-preset']
 
 
+    # The desktop string layer unescapes before the Exec argument parser.
+    # A literal backslash therefore needs four in the stored entry.
+    special = root / r'with\backslash'
+    special.mkdir()
+    special_handler = special / 'preset_url.sh'
+    shutil.copyfile(handler, special_handler)
+    special_qs = special / 'quick"shell'
+    shutil.copyfile(qs, special_qs)
+    special_qs.chmod(0o700)
+    special_env = dict(env, SERPANTINUM_QUICKSHELL=str(special_qs))
+    assert run(['bash', str(special_handler), '--register'], env=special_env).returncode == 0
+    desktop = root / 'data/applications/serpantinum-url.desktop'
+    exec_line = next(line for line in desktop.read_text().splitlines() if line.startswith('Exec='))
+    assert r'with\\\\backslash/quick\\"shell"' in exec_line, exec_line
+    assert r'with\\\\backslash/preset_url.sh" %u' in exec_line, exec_line
+    if shutil.which('desktop-file-validate'):
+        result = run(['desktop-file-validate', str(desktop)])
+        assert result.returncode == 0, result.stdout + result.stderr
+
+
 def exercise_share_server(root, bundle):
     origin = 'https://serpantinum.dev'
     process = subprocess.Popen(['python3', '-I', '-c', embedded('shareServerScript'), str(bundle), origin, '5'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
