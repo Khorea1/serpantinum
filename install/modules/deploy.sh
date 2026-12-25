@@ -47,7 +47,7 @@ get_wallpaper_dir() {
     local user_pics="${XDG_PICTURES_DIR:-}"
     local user_dirs="${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs"
     if [[ -z "$user_pics" && -f "$user_dirs" ]]; then
-        user_pics=$(grep '^XDG_PICTURES_DIR' "$user_dirs" 2>/dev/null | cut -d= -f2 | tr -d '"' | sed "s|\$HOME|$HOME|g")
+        user_pics=$(grep '^XDG_PICTURES_DIR' "$user_dirs" 2>/dev/null | cut -d= -f2- | tr -d '"' | sed "s|\$HOME|$HOME|g")
     fi
     user_pics="${user_pics%/}"
     if [[ -z "$user_pics" || ( "$user_pics" == "$HOME" && -z "${XDG_PICTURES_DIR:-}" ) ]]; then
