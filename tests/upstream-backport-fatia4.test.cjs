@@ -27,7 +27,7 @@ test("installer installs wallpapers into the saved dir", () => {
             'XDG_PICTURES_DIR="$HOME/Imagens"\n');
         const run = () => spawnSync("bash", ["-c",
             'source "$1/install/modules/deploy.sh"; get_wallpaper_dir', "_", root],
-            { encoding: "utf8", env: { ...process.env, HOME: dir, XDG_CONFIG_HOME: path.join(dir, ".config") } });
+            { encoding: "utf8", env: { ...process.env, HOME: dir, XDG_CONFIG_HOME: path.join(dir, ".config"), XDG_PICTURES_DIR: "" } });
         assert.equal(run().stdout.trim(), path.join(dir, "Imagens/Wallpapers"));
         fs.writeFileSync(path.join(dir, ".config/serpantinum/settings.json"),
             JSON.stringify({ wallpaperDir: path.join(dir, "custom") }));
@@ -39,6 +39,40 @@ test("installer installs wallpapers into the saved dir", () => {
     }
     assert.doesNotMatch(read("install/modules/deploy.sh"),
         /cp "\$(file|pic)" "\$wallpaper_dir\/" 2>\/dev\/null \|\| true/);
+});
+
+
+test("installer uses active XDG config and explicit pictures override", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "deploy-xdg-wp-"));
+    try {
+        const legacy = path.join(dir, ".config");
+        const config = path.join(dir, "active config");
+        fs.mkdirSync(legacy);
+        fs.mkdirSync(path.join(config, "serpantinum"), { recursive: true });
+        fs.writeFileSync(path.join(legacy, "user-dirs.dirs"),
+            'XDG_PICTURES_DIR="$HOME/Legacy"\n');
+        fs.writeFileSync(path.join(config, "user-dirs.dirs"),
+            'XDG_PICTURES_DIR="$HOME/Imagens"\n');
+        const run = (pictures = "") => {
+            const result = spawnSync("bash", ["-c",
+                'source "$1/install/modules/deploy.sh"; get_wallpaper_dir', "_", root],
+                { encoding: "utf8", env: { ...process.env, HOME: dir,
+                    XDG_CONFIG_HOME: config, XDG_PICTURES_DIR: pictures } });
+            assert.equal(result.status, 0, result.stderr);
+            return result.stdout.trim();
+        };
+        assert.equal(run(), path.join(dir, "Imagens/Wallpapers"));
+        fs.writeFileSync(path.join(config, "user-dirs.dirs"),
+            'XDG_PICTURES_DIR="$HOME/Imagens=2026"\n');
+        assert.equal(run(), path.join(dir, "Imagens=2026/Wallpapers"));
+        assert.equal(run(path.join(dir, "Explicit")), path.join(dir, "Explicit/Wallpapers"));
+        assert.equal(run(dir), path.join(dir, "Pictures/Wallpapers"));
+        fs.writeFileSync(path.join(config, "serpantinum/settings.json"),
+            JSON.stringify({ wallpaperDir: path.join(dir, "custom") }));
+        assert.equal(run(path.join(dir, "Explicit")), path.join(dir, "custom"));
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
 });
 
 test("matugen reruns only when the theme signature changes", () => {
