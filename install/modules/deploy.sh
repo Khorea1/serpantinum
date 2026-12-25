@@ -42,11 +42,15 @@ get_wallpaper_dir() {
         return 0
     fi
 
-    local user_pics=""
-    if [ -f "$HOME/.config/user-dirs.dirs" ]; then
-        user_pics=$(grep '^XDG_PICTURES_DIR' "$HOME/.config/user-dirs.dirs" 2>/dev/null | cut -d= -f2 | tr -d '"' | sed "s|\$HOME|$HOME|g")
+    # Match Caching.qml: an explicit environment value wins over the
+    # user-dirs file in the active XDG config directory.
+    local user_pics="${XDG_PICTURES_DIR:-}"
+    local user_dirs="${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs"
+    if [[ -z "$user_pics" && -f "$user_dirs" ]]; then
+        user_pics=$(grep '^XDG_PICTURES_DIR' "$user_dirs" 2>/dev/null | cut -d= -f2 | tr -d '"' | sed "s|\$HOME|$HOME|g")
     fi
-    if [[ -z "$user_pics" || "$user_pics" == "$HOME" ]]; then
+    user_pics="${user_pics%/}"
+    if [[ -z "$user_pics" || ( "$user_pics" == "$HOME" && -z "${XDG_PICTURES_DIR:-}" ) ]]; then
         if command -v xdg-user-dir &>/dev/null; then
             user_pics="$(xdg-user-dir PICTURES 2>/dev/null || true)"
         fi
