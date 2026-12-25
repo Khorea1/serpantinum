@@ -62,6 +62,9 @@ test("installer uses active XDG config and explicit pictures override", () => {
             return result.stdout.trim();
         };
         assert.equal(run(), path.join(dir, "Imagens/Wallpapers"));
+        fs.writeFileSync(path.join(config, "user-dirs.dirs"),
+            'XDG_PICTURES_DIR="$HOME/Imagens=2026"\n');
+        assert.equal(run(), path.join(dir, "Imagens=2026/Wallpapers"));
         assert.equal(run(path.join(dir, "Explicit")), path.join(dir, "Explicit/Wallpapers"));
         assert.equal(run(dir), path.join(dir, "Pictures/Wallpapers"));
         fs.writeFileSync(path.join(config, "serpantinum/settings.json"),
