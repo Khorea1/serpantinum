@@ -23,7 +23,9 @@ def quoted(value):
     if value and re.fullmatch(r'[A-Za-z0-9._/+=:,-]+', value):
         return value.replace('%', '%%')
     value = value.replace('%', '%%').replace('\\', '\\\\').replace('"', '\\"').replace('`', '\\`').replace('$', '\\$')
-    return '"' + value + '"'
+    # The Exec argument grammar is parsed after the desktop string layer.
+    # Escape that layer too, so an argument's literal backslash survives both.
+    return '"' + value.replace('\\', '\\\\') + '"'
 
 entry = ('[Desktop Entry]\nType=Application\nName=Serpantinum presets\nNoDisplay=true\nTerminal=false\n'
          + 'Exec=env ' + quoted('SERPANTINUM_QUICKSHELL=' + shell) + ' bash ' + quoted(script) + ' %u\n'
