@@ -43,22 +43,32 @@ get_wallpaper_dir() {
     fi
 
     # Match Caching.qml: an explicit environment value wins over the
-    # user-dirs file in the active XDG config directory.
-    local user_pics="${XDG_PICTURES_DIR:-}"
+    # user-dirs file in the active XDG config directory, whose parser
+    # tolerates spaces around "=" and expands $HOME and ${HOME}.
+    local explicit="${XDG_PICTURES_DIR:-}"
+    local user_pics="$explicit"
     local user_dirs="${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs"
     if [[ -z "$user_pics" && -f "$user_dirs" ]]; then
-        user_pics=$(grep '^XDG_PICTURES_DIR' "$user_dirs" 2>/dev/null | cut -d= -f2- | tr -d '"' | sed "s|\$HOME|$HOME|g")
+        local line=""
+        line="$(grep -m1 '^[[:space:]]*XDG_PICTURES_DIR[[:space:]]*=' "$user_dirs" 2>/dev/null || true)"
+        user_pics="${line#*=}"
+        user_pics="${user_pics#"${user_pics%%[![:space:]]*}"}"
+        user_pics="${user_pics%"${user_pics##*[![:space:]]}"}"
+        user_pics="${user_pics#\"}"
+        user_pics="${user_pics%\"}"
+        user_pics="${user_pics//\$\{HOME\}/$HOME}"
+        user_pics="${user_pics//\$HOME/$HOME}"
     fi
-    user_pics="${user_pics%/}"
-    if [[ -z "$user_pics" || ( "$user_pics" == "$HOME" && -z "${XDG_PICTURES_DIR:-}" ) ]]; then
+    while [[ "$user_pics" == */ ]]; do user_pics="${user_pics%/}"; done
+    if [[ -z "$explicit" && ( -z "$user_pics" || "$user_pics" == "$HOME" ) ]]; then
         if command -v xdg-user-dir &>/dev/null; then
             user_pics="$(xdg-user-dir PICTURES 2>/dev/null || true)"
         fi
     fi
+    while [[ "$user_pics" == */ ]]; do user_pics="${user_pics%/}"; done
     if [[ -z "$user_pics" || "$user_pics" == "$HOME" ]]; then
         user_pics="$HOME/Pictures"
     fi
-    user_pics="${user_pics%/}"
     echo "$user_pics/Wallpapers"
 }
 

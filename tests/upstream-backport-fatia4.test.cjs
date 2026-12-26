@@ -67,6 +67,12 @@ test("installer uses active XDG config and explicit pictures override", () => {
         assert.equal(run(), path.join(dir, "Imagens=2026/Wallpapers"));
         assert.equal(run(path.join(dir, "Explicit")), path.join(dir, "Explicit/Wallpapers"));
         assert.equal(run(dir), path.join(dir, "Pictures/Wallpapers"));
+        // Caching.qml also expands ${HOME} and tolerates spaces around "=".
+        fs.writeFileSync(path.join(config, "user-dirs.dirs"),
+            '  XDG_PICTURES_DIR = "${HOME}/Imagens" \n');
+        assert.equal(run(), path.join(dir, "Imagens/Wallpapers"));
+        assert.equal(run(dir + "//"), path.join(dir, "Pictures/Wallpapers"));
+        assert.equal(run("/"), path.join(dir, "Pictures/Wallpapers"));
         fs.writeFileSync(path.join(config, "serpantinum/settings.json"),
             JSON.stringify({ wallpaperDir: path.join(dir, "custom") }));
         assert.equal(run(path.join(dir, "Explicit")), path.join(dir, "custom"));
